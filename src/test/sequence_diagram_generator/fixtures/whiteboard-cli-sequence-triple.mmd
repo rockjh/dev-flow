@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant A as 调用方
+    participant B as 服务方
+    activate A
+    activate B
+    A->>B: 请求一
+    activate B
+    B->>A: 回执一
+    activate B
+    B->>B: 内部处理
+    B-->>A: 回执二
+    deactivate B
+    B->>A: 回执三
+    deactivate B
+    A->>B: 请求二
+    deactivate B
+    deactivate A

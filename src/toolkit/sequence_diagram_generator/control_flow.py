@@ -1,7 +1,7 @@
 """Pure graph construction for the evidenced structured static scope.
 
 Virtual entry, exit and merge IDs represent relationships, not extra business
-steps. Unsupported exception/scheduling semantics remain adapter gaps.
+steps. Unsupported exception/scheduling semantics stay host-declared gaps.
 """
 from .models import CallContext, ControlFlowEdge, ControlNode, FlowStep, SequenceBlock
 from .repository import stable_id

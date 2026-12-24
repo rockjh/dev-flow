@@ -1,0 +1,41 @@
+version: 1
+modules:
+- service_id: task_service
+  module_id: tasks
+  name: 任务管理
+  endpoint_count: 4
+  case_count: 29
+  runnable_count: 14
+  pending:
+    CREATETASK_POST_TASKS_MISSING_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    CREATETASK_POST_TASKS_INVALID_MINLENGTH_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CREATETASK_POST_TASKS_MISSING_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    CREATETASK_POST_TASKS_INVALID_MINLENGTH_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CREATETASK_POST_TASKS_INVALID_MAXLENGTH_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CREATETASK_POST_TASKS_MISSING_BODY_TASKTYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    CREATETASK_POST_TASKS_MISSING_BODY_PAYLOAD: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    CREATETASK_POST_TASKS_INVALID_BODY_ENUM_TASKTYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CREATETASK_POST_TASKS_INVALID_CONTENT_TYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    CANCELTASK_POST_TASKS_TASKID_CANCEL_MISSING_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_MINLENGTH_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_FORMAT_TASKID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+      write_scenarios 中提供审核后的写入场景
+    CREATETASK_POST_TASKS_TASK_CREATE_ACCEPTED: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+      中提供审核后的写入场景
+    GETTASK_GET_TASKS_TASKID_TASK_GET_OWNED: OpenAPI request examples still contain
+      review placeholders
+    CANCELTASK_POST_TASKS_TASKID_CANCEL_TASK_CANCEL_QUEUED: OpenAPI request examples
+      still contain review placeholders
+scenarios: []
+generation_status: draft

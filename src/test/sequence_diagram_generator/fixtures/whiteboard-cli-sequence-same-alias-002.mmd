@@ -1,0 +1,142 @@
+%%{init: {"sequence": {"wrap": false, "useMaxWidth": false, "actorMargin": 260, "diagramMarginX": 120, "messageMargin": 80, "noteMargin": 30, "boxMargin": 12, "activationWidth": 14, "messageAlign": "left", "mirrorActors": false}}}%%
+
+
+sequenceDiagram
+
+
+autonumber
+
+
+actor P4 as 运营后台
+
+
+participant P1 as mno-rcp-service
+
+
+participant P0 as mno-operator
+
+
+participant P3 as mno_operator（运营商表）
+
+
+participant P2 as mno_operator_apn（APN 表）
+
+
+activate P4
+
+
+activate P1
+
+
+P4->>P1: GET /v0/admin/operators/{operatorCode<br/>} 查询运营商详情<br/><br/>
+
+
+deactivate P4
+
+
+deactivate P1
+
+
+
+
+
+activate P4
+
+
+activate P1
+
+
+P1->>P4: 返回失败响应 200014：<br/>运营商不存在
+
+
+deactivate P4
+
+
+
+
+
+
+
+
+
+activate P0
+
+
+P1->>P0: 进程内 queryOperatorDetail<br/>查询管理详情
+
+
+deactivate P1
+
+
+activate P3
+
+
+P0->>P3: findNotDeletedByCode<br/>按编码查未删除运营商
+
+
+P3-->>P0: 返回匹配运营商记录或空
+
+
+deactivate P0
+
+
+deactivate P3
+
+
+
+
+
+activate P0
+
+
+activate P2
+
+
+P0->>P2: queryApnsByOperatorCode<br/>按编码查询 APN
+
+
+P2-->>P0: 返回 APN 列表；密码库中原值<br/>、inUse=0
+
+
+deactivate P0
+
+
+deactivate P2
+
+
+
+
+
+activate P1
+
+
+activate P0
+
+
+P0-->>P1: 返回运营商详情<br/>（未授权时不读 APN，apnInfoList 为空）
+
+
+deactivate P1
+
+
+deactivate P0
+
+
+
+
+
+activate P4
+
+
+activate P1
+
+
+P1-->>P4: 映射运营商名称/APN<br/>类型名后返回成功详情响应
+
+
+deactivate P4
+
+
+deactivate P1
+
+

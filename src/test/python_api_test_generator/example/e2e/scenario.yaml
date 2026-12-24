@@ -1,0 +1,412 @@
+# 合成输入，需将全零提交替换为包含本目录源码和设计的测试专用 Git 提交。
+schema_version: 1
+scenarios:
+- meta:
+    id: ORDER_PAYMENT_E2E
+    name: 下单支付成功
+    actor: 业务调用方
+    participants:
+      order_service: 订单服务
+      payment_service: 支付服务
+  readiness:
+    source_contract: confirmed
+    safe_control: confirmed
+    runtime_configuration: confirmed
+    test_data: confirmed
+    blockers: []
+  preconditions:
+  - description: 本次运行键对应的订单不存在
+    step: PREPARE_ORDER
+  controls:
+    public_api:
+      status: usable
+      assessment: 两个服务的协议定义提供运行键定位和幂等恢复能力
+      evidence:
+      - service: order_service
+        path: order.py
+        line: 9
+        quote: 'orders[run_id] = {"run_id": run_id, "order_id": order_id, "status":
+          "pending"}'
+      - service: payment_service
+        path: payment.py
+        line: 12
+        quote: orders[run_id]["status"] = "paid"
+    test_or_admin_api:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    mocks_and_faults:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    dynamic_configuration:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    scheduled_jobs:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    messages:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    database_read:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    database_control:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    observability:
+      status: not_applicable
+      assessment: 合成设计只通过两个服务的公开接口观察及恢复
+      evidence: []
+    decision:
+      safe_control_path: true
+      blockers: []
+  isolation:
+    namespace: order_payment
+    run_key: run_id
+  steps:
+  - id: ORDER_SMOKE
+    phase: smoke
+    action: 检查订单服务
+    result: 返回可用状态
+    control: public_api
+    service: order_service
+    module: operations
+    operation: health
+    case_id: HEALTH_200
+    data_ref: 业务数据.json#/order_smoke
+    expect:
+      status: 200
+      json_equals:
+        $.status: up
+    evidence:
+      rule_id: ORDER_SMOKE
+      design:
+        service: order_service
+        path: design.md
+        line: 5
+        quote: ORDER_SMOKE
+      code:
+        service: order_service
+        path: order.py
+        line: 5
+        quote: 'return {"status": "up"}'
+  - id: PAYMENT_SMOKE
+    phase: smoke
+    action: 检查支付服务
+    result: 返回可用状态
+    control: public_api
+    service: payment_service
+    module: operations
+    operation: health
+    case_id: HEALTH_200
+    data_ref: 业务数据.json#/payment_smoke
+    expect:
+      status: 200
+      json_equals:
+        $.status: up
+    evidence:
+      rule_id: PAYMENT_SMOKE
+      design:
+        service: order_service
+        path: design.md
+        line: 6
+        quote: PAYMENT_SMOKE
+      code:
+        service: payment_service
+        path: payment.py
+        line: 5
+        quote: 'return {"status": "up"}'
+  - id: PREPARE_ORDER
+    phase: prepare
+    action: 查询本次运行键
+    result: 确认尚未创建订单
+    control: public_api
+    service: order_service
+    module: operations
+    operation: getOrder
+    case_id: GETORDER_404
+    data_ref: 业务数据.json#/prepare_order
+    expect:
+      status: 404
+      json_equals:
+        $.code: NOT_FOUND
+    evidence:
+      rule_id: PREPARE_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 7
+        quote: PREPARE_ORDER
+      code:
+        service: order_service
+        path: order.py
+        line: 14
+        quote: return orders.get(run_id)
+  - id: CREATE_ORDER
+    phase: business
+    action: 创建本次运行订单
+    result: 订单进入待支付状态
+    control: public_api
+    service: order_service
+    module: operations
+    operation: createOrder
+    case_id: CREATEORDER_201
+    data_ref: 业务数据.json#/create_order
+    expect:
+      status: 201
+      json_equals:
+        $.run_id:
+          $ref: run_id
+        $.status: pending
+    evidence:
+      rule_id: CREATE_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 8
+        quote: CREATE_ORDER
+      code:
+        service: order_service
+        path: order.py
+        line: 9
+        quote: 'orders[run_id] = {"run_id": run_id, "order_id": order_id, "status":
+          "pending"}'
+    capture:
+      order_id: $.order_id
+  - id: PAY_ORDER
+    phase: business
+    action: 支付原订单
+    result: 支付成功并更新订单状态
+    control: public_api
+    service: payment_service
+    module: operations
+    operation: payOrder
+    case_id: PAYORDER_201
+    data_ref: 业务数据.json#/pay_order
+    expect:
+      status: 201
+      json_equals:
+        $.order_id:
+          $ref: order_id
+        $.run_id:
+          $ref: run_id
+        $.status: paid
+    evidence:
+      rule_id: PAY_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 9
+        quote: PAY_ORDER
+      code:
+        service: payment_service
+        path: payment.py
+        line: 12
+        quote: orders[run_id]["status"] = "paid"
+  - id: CONFIRM_ORDER
+    phase: observe
+    action: 查询订单最终状态
+    result: 原订单已支付
+    control: public_api
+    service: order_service
+    module: operations
+    operation: getOrder
+    case_id: GETORDER_200
+    data_ref: 业务数据.json#/confirm_order
+    expect:
+      status: 200
+      json_equals:
+        $.order_id:
+          $ref: order_id
+        $.run_id:
+          $ref: run_id
+        $.status: paid
+    evidence:
+      rule_id: CONFIRM_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 10
+        quote: CONFIRM_ORDER
+      code:
+        service: order_service
+        path: order.py
+        line: 14
+        quote: return orders.get(run_id)
+    poll:
+      timeout_seconds: 0.03
+      interval_seconds: 0.01
+    final_state: $.status
+  - id: REMOVE_PAYMENT
+    phase: cleanup
+    action: 撤销本次运行支付
+    result: 支付记录已恢复
+    control: public_api
+    service: payment_service
+    module: operations
+    operation: removePayment
+    case_id: REMOVEPAYMENT_204
+    data_ref: 业务数据.json#/remove_payment
+    expect:
+      status: 204
+      json_equals: {}
+    evidence:
+      rule_id: REMOVE_PAYMENT
+      design:
+        service: order_service
+        path: design.md
+        line: 11
+        quote: REMOVE_PAYMENT
+      code:
+        service: payment_service
+        path: payment.py
+        line: 21
+        quote: payments.pop(run_id, None)
+  - id: VERIFY_PAYMENT
+    phase: verify
+    action: 查询本次运行支付
+    result: 确认支付记录不存在
+    control: public_api
+    service: payment_service
+    module: operations
+    operation: getPayment
+    case_id: GETPAYMENT_404
+    data_ref: 业务数据.json#/verify_payment
+    expect:
+      status: 404
+      json_equals:
+        $.code: NOT_FOUND
+    evidence:
+      rule_id: VERIFY_PAYMENT
+      design:
+        service: order_service
+        path: design.md
+        line: 12
+        quote: VERIFY_PAYMENT
+      code:
+        service: payment_service
+        path: payment.py
+        line: 17
+        quote: return payments.get(run_id)
+  - id: REMOVE_ORDER
+    phase: cleanup
+    action: 清理本次运行订单
+    result: 订单记录已恢复
+    control: public_api
+    service: order_service
+    module: operations
+    operation: removeOrder
+    case_id: REMOVEORDER_204
+    data_ref: 业务数据.json#/remove_order
+    expect:
+      status: 204
+      json_equals: {}
+    evidence:
+      rule_id: REMOVE_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 13
+        quote: REMOVE_ORDER
+      code:
+        service: order_service
+        path: order.py
+        line: 18
+        quote: orders.pop(run_id, None)
+  - id: VERIFY_ORDER
+    phase: verify
+    action: 查询本次运行订单
+    result: 确认订单记录不存在
+    control: public_api
+    service: order_service
+    module: operations
+    operation: getOrder
+    case_id: GETORDER_404
+    data_ref: 业务数据.json#/verify_order
+    expect:
+      status: 404
+      json_equals:
+        $.code: NOT_FOUND
+    evidence:
+      rule_id: VERIFY_ORDER
+      design:
+        service: order_service
+        path: design.md
+        line: 14
+        quote: VERIFY_ORDER
+      code:
+        service: order_service
+        path: order.py
+        line: 14
+        quote: return orders.get(run_id)
+  cleanup:
+  - after: PAY_ORDER
+    cleanup: REMOVE_PAYMENT
+    verify: VERIFY_PAYMENT
+    idempotent: true
+    evidence:
+      service: payment_service
+      path: payment.py
+      line: 21
+      quote: payments.pop(run_id, None)
+  - after: CREATE_ORDER
+    cleanup: REMOVE_ORDER
+    verify: VERIFY_ORDER
+    idempotent: true
+    evidence:
+      service: order_service
+      path: order.py
+      line: 18
+      quote: orders.pop(run_id, None)
+  source:
+    repositories:
+      order_service:
+        root: ..
+        commit: '0000000000000000000000000000000000000000'
+      payment_service:
+        root: ..
+        commit: '0000000000000000000000000000000000000000'
+  data:
+    default:
+      order_smoke: {}
+      payment_smoke: {}
+      prepare_order:
+        path_params:
+          run_id:
+            $ref: run_id
+      create_order:
+        json:
+          run_id:
+            $ref: run_id
+      pay_order:
+        json:
+          order_id:
+            $ref: order_id
+          run_id:
+            $ref: run_id
+      confirm_order:
+        path_params:
+          run_id:
+            $ref: run_id
+      remove_payment:
+        path_params:
+          run_id:
+            $ref: run_id
+      verify_payment:
+        path_params:
+          run_id:
+            $ref: run_id
+      remove_order:
+        path_params:
+          run_id:
+            $ref: run_id
+      verify_order:
+        path_params:
+          run_id:
+            $ref: run_id

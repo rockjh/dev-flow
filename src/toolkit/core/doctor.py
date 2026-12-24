@@ -14,29 +14,19 @@ def diagnose() -> tuple[dict[str, Any], bool]:
         "PyYAML": {"ok": importlib.util.find_spec("yaml") is not None},
         "pytest": {"ok": importlib.util.find_spec("pytest") is not None},
         "git": {"ok": shutil.which("git") is not None},
-        "bruno": {"ok": shutil.which("bru") is not None, "required_for": "bru-api.run"},
     }
     required = ("python", "PyYAML", "pytest", "git")
-    import ast
-    from ..sequence_diagram_generator.adapters._tree import parser_for
-    fixtures = {
-        "java": b"class A { int f(){ return 1; } }",
-        "javascript": b"function f(){ return 1; }",
-        "typescript": b"function f(x:number):number { return x; }",
-        "go": b"package main\nfunc f() int { return 1 }",
-        "rust": b"fn f()->i32 { 1 }",
-    }
+    from ..core.syntax import parser_for
     try:
-        ast.parse("async def f(x):\n    if x:\n        return x\n")
-        checks["sequence.python"] = {"ok": True, "required_for": "sequence-diagram-generator"}
-    except SyntaxError:
-        checks["sequence.python"] = {"ok": False, "required_for": "sequence-diagram-generator"}
-    for language, source in fixtures.items():
-        try:
-            root = parser_for(language).parse(source).root_node
-            checks[f"sequence.{language}"] = {"ok": not root.has_error, "required_for": "sequence-diagram-generator"}
-        except Exception as exc:
-            checks[f"sequence.{language}"] = {"ok": False, "required_for": "sequence-diagram-generator", "diagnostic": str(exc)}
-    checks["mermaid"] = {"ok": shutil.which("mmdc") is not None, "required_for": "sequence-diagram-generator.render"}
+        root = parser_for("java").parse(b"class A { int f(){ return 1; } }").root_node
+        checks["tree-sitter"] = {"ok": not root.has_error, "required_for": "biz-flow source evidence"}
+    except Exception as exc:
+        checks["tree-sitter"] = {"ok": False, "required_for": "biz-flow source evidence", "diagnostic": str(exc)}
+    from .mermaid import mermaid_dependencies
+
+    checks["mermaid"] = {**mermaid_dependencies(), "required_for": "时序图与架构图渲染和几何验证"}
     checks["feishu"] = {"ok": shutil.which("lark-cli") is not None, "required_for": "sequence-diagram-generator.publish (host authentication and double export also required)"}
+    from ..python_api_test_generator.component_controls import driver_status
+    for driver, state in driver_status().items():
+        checks[driver] = {"ok": state, "required_for": f"python-api.component-controls.{driver} (optional dependency)"}
     return {"checks": checks}, all(checks[name]["ok"] for name in required)

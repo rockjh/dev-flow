@@ -188,6 +188,7 @@ class JavaFacts(Facts):
             self.gap("ENTRY_DECLARATION_UNRESOLVED", self.entry.entry_id, self.entry.entry_id, "Bind registration to a unique method signature")
             return self.finish()
         self.participant(self.entry.caller, "caller")
+        self.register_trigger_participants()
         self.expand(method, stable_id("K", self.entry.entry_id, method.identity), "entry", [], {}, {})
         while self.background and self.count < self.budget:
             callback, context, controls = self.background.pop(0)
@@ -891,10 +892,11 @@ class JavaFacts(Facts):
             self.step("control_end", branch, controls)
         elif typ in {"java.util.concurrent.Executor", "java.util.concurrent.ExecutorService", "java.util.concurrent.ThreadPoolExecutor",
                      "org.springframework.core.task.TaskExecutor", "org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor"} and name in {"submit", "execute"} and args:
+            self.participant(receiver_text, "executor", [source])
             self.gap("EXECUTOR_SCHEDULING_UNRESOLVED", source, context,
                      "Bind the actual executor implementation, scheduling and rejection policy; a declared executor type does not prove background execution", controls=controls)
             effect = self.add("effects", "task_submission", source, context, phase, controls,
-                              {"executor_type": typ, "operation": name, "wait_observed": False, "task_call": call["fact_id"],
+                              {"executor_name": receiver_text, "executor_type": typ, "operation": name, "wait_observed": False, "task_call": call["fact_id"],
                                "execution_order": "task may overlap entry; listing task phase last does not prove it starts after entry return"})
             self.step("submit", effect, controls)
             decision = self.add("branches", "task_submission_result", source, context, phase, controls,
@@ -915,8 +917,13 @@ class JavaFacts(Facts):
         elif receiver_text in {"log", "logger"} and typ in {"org.slf4j.Logger", "java.util.logging.Logger"}:
             call["type"] = "logging"
         else:
+            # Path.of/Paths.get 的字符串重载有注册的纯内存补证适配器；同一
+            # 通用缺口下的其他调用仍必须交由 Agent 解释，不能整类放行。
+            path_rebuild = (typ in {"java.nio.file.Path", "java.nio.file.Paths"}
+                            and name in {"of", "get"} and bool(args))
             self.gap("CALL_CONTRACT_UNSUPPORTED", source, context, "Unresolved declaration or external contract: " + typ + "." + name,
-                     [m.identity for m in candidates], controls)
+                     [m.identity for m in candidates], controls,
+                     disposition="fact_rebuild_required" if path_rebuild else None)
         self.step("return", call, list(dict.fromkeys([*controls, *self.normal_conditions.get(parent, [])])))
         return completed
 
@@ -959,7 +966,7 @@ class JavaFacts(Facts):
                 action = self.add("persistence_actions", "literal_api", source, context, phase, controls,
                     {"resource_type": resource_type, "resource_name": resource, "operation": operation,
                      "commit": "not established by API return"})
-                self.participant(resource, "storage")
+                self.participant(resource, "middleware" if resource_type == "kv_namespace" else "storage", [source])
                 self.step("persistence", action, controls)
                 if operation != "read":
                     self.outcome("write_attempt", source, context, phase, controls, refs=[action["fact_id"]])
@@ -996,7 +1003,7 @@ class JavaFacts(Facts):
                           "fields": list(columns.values()), "predicate": [text(a, method.owner.raw) for a in args],
                           "affected_rows": "not observed", "commit": "not established by repository return"},
                          [*proofs, *self.library_proofs.get("spring-data-jpa", [])])
-            self.participant(resource, "storage")
+            self.participant(resource, "storage", [*proofs, source])
             self.step("persistence", p, controls)
             if operation != "read":
                 self.outcome("write_attempt", source, context, phase, controls, refs=[p["fact_id"]])
@@ -1111,6 +1118,18 @@ class JavaFacts(Facts):
         configurations = [(p, s) for p, s in self.sources.items() if p.endswith((".properties", ".yml", ".yaml", ".xml"))
                           and re.search(r"physical.naming|physical-strategy|PhysicalNamingStrategy", s)]
         config_proofs = [self.source_document(p, "jpa-naming-configuration") for p, _ in configurations]
+        # 只有唯一配置同时精确声明标准 physical/implicit strategy，且没有
+        # schema 变换时，默认表名/列名才属于已注册的 source rebuild。
+        standard_jpa_naming = False
+        if len(configurations) == 1 and not any(re.search(r"default_schema", content)
+                                               for content in self.sources.values()):
+            config_text = configurations[0][1]
+            physical = "spring.jpa.hibernate.naming.physical-strategy=org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl"
+            implicit = "spring.jpa.hibernate.naming.implicit-strategy=org.hibernate.boot.model.naming.ImplicitNamingStrategyJpaCompliantImpl"
+            lines = [line.strip() for line in config_text.splitlines()]
+            standard_jpa_naming = (lines.count(physical) == 1 and lines.count(implicit) == 1
+                                   and sum("physical-strategy" in line for line in lines) == 1
+                                   and sum("implicit-strategy" in line for line in lines) == 1)
         call = next((c for c in self.value["calls"] if c["context_id"] == context), None)
         hint = self.hints.get(call["fact_id"]) if call else None
         default_table = ""
@@ -1121,7 +1140,9 @@ class JavaFacts(Facts):
                 entity_name = re.search(r'@Entity\s*\(\s*name\s*=\s*"([^"]+)"', declaration.split("{", 1)[0])
                 default_table = entity_name[1] if entity_name else entity.name.rsplit(".", 1)[-1]
             else:
-                self.gap("PERSISTENCE_NAMING_UNRESOLVED", source, context, "Default/custom JPA physical naming needs configuration evidence", controls=controls)
+                self.gap("PERSISTENCE_NAMING_UNRESOLVED", source, context, "Default/custom JPA physical naming needs configuration evidence",
+                         controls=controls,
+                         disposition="fact_rebuild_required" if standard_jpa_naming else None)
                 return None
         if any("PhysicalNamingStrategyStandardImpl" not in s for _, s in configurations):
             self.gap("PERSISTENCE_NAMING_STRATEGY_UNSUPPORTED", source, context, "Custom naming may transform explicit table names", controls=controls)
@@ -1147,7 +1168,9 @@ class JavaFacts(Facts):
                 columns[prop] = prop
                 proofs.append(self.source(entity.file, declaration_node, entity.name + "." + prop))
             else:
-                self.gap("PERSISTENCE_COLUMN_UNRESOLVED", source, context, "Default physical column requires naming evidence: " + prop, controls=controls)
+                self.gap("PERSISTENCE_COLUMN_UNRESOLVED", source, context, "Default physical column requires naming evidence: " + prop,
+                         controls=controls,
+                         disposition="fact_rebuild_required" if standard_jpa_naming else None)
                 return None
         previous = entity.node.prev_named_sibling
         label_source = text(previous, entity.raw) if previous and previous.type in {"block_comment", "line_comment"} else ""
@@ -1262,6 +1285,6 @@ class JavaFacts(Facts):
             variable = text(field(node.parent, "name"), raw)
             self.row_results[parent, variable] = action["fact_id"]
             action["details"]["result_variable"] = variable
-        self.participant(resource, "storage")
+        self.participant(resource, "storage", [*proofs, source])
         self.step("persistence", action, controls)
         self.outcome("write_attempt", source, context, phase, controls, refs=[action["fact_id"]])

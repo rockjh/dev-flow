@@ -10,10 +10,14 @@ import zlib
 
 from ..core.artifacts import ProjectDomainLock
 from ..core.errors import DevflowError, ExitCode
+from .documents import _ordered_participants
 from .models import (BoardConnector, BoardNode, CommitJournal, ControlFlowEdge, ControlNode, DiagramPosition, DocumentBundle, DomainCommandResult, ExternalOperation, FlowModel, FlowStep, NativeBoardBundle,
                      NativeBoardScene, NativeNodeStyle, PublicationManifest, PublicationReceipt, ReferenceBundle, RuleResult, RunState,
                      SemanticAnnotations, SequenceArm, SequenceBlock, SequenceStep, ValidationReport)
 from .repository import bytes_digest, confined, digest, from_dict, stable_id, to_dict
+from .delivery import (NATIVE_CARDS, SEQUENCE, STATUS_FAILED, STATUS_NOT_RUN, STATUS_PASSED,
+                       delivery_report, geometry_evidence_problems, native_delivery_type,
+                       validate_delivery_request)
 
 
 def _read(path, limit=50 * 1024 * 1024):
@@ -59,6 +63,7 @@ class _LayoutScope:
     controls: tuple[ControlNode, ...]
     sequence: SequenceBlock
     context_id: str
+    root_name: str = ""
     control_flow: tuple[ControlFlowEdge, ...] = ()
     operations: tuple[ExternalOperation, ...] = ()
 
@@ -163,7 +168,8 @@ class FeishuLayoutBuilder:
         header_height = styles["header"].height if "header" in styles else 58
         labels = {label.target_id: label.label for label in annotations.labels}
         scopes = [_LayoutScope(s.scope.entry_id, labels.get(s.scope.symbol.symbol_id, s.scope.symbol.qualified_name), s.steps, s.controls,
-                               s.sequence, s.contexts[0].context_id if s.contexts else "", s.control_flow, s.external) for s in model.scopes]
+                               s.sequence, s.contexts[0].context_id if s.contexts else "", s.scope.symbol.qualified_name,
+                               s.control_flow, s.external) for s in model.scopes]
         if annotations.proposed_steps:
             requirements = {r.requirement_id: r for r in annotations.requirements}
             steps = tuple(FlowStep(p.step_id, "requirement-plan", "proposed", p.sender, p.receiver, p.label + " [需求方案]", "",
@@ -176,7 +182,10 @@ class FeishuLayoutBuilder:
         if not scopes:
             raise DevflowError("EXTERNAL_UNAVAILABLE", "no native board units to publish", ExitCode.UNAVAILABLE)
         for scope in scopes:
-            participants = sorted({s.receiver for s in scope.steps} | {s.sender for s in scope.steps}) or [scope.title]
+            participants = _ordered_participants(
+                scope.sequence, {step.step_id: step for step in scope.steps},
+                {s.receiver for s in scope.steps} | {s.sender for s in scope.steps},
+                scope.root_name or None) or [scope.title]
             if len(participants) > 8 or len(scope.steps) > 120:
                 raise DevflowError("EXTERNAL_UNAVAILABLE", "native layout requires smaller scopes (max 8 participants and 120 steps per board)", ExitCode.UNAVAILABLE)
             lane = {name: 40 + index * pitch for index, name in enumerate(participants)}
@@ -526,7 +535,7 @@ class FeishuPublisher:
     def _path(self, context, run_id, name):
         return self.repository.artifact_path(context, run_id, "publication/" + name)
 
-    def _previous(self, request):
+    def _previous(self, request, delivery_type=None, publication_method=None):
         """Follow accepted commit ancestry, never scan for a convenient publication."""
         current, seen = request.run_id, set()
         while current:
@@ -545,18 +554,25 @@ class FeishuPublisher:
             previous = self.repository.read_artifact(request.project, current, "publication/manifest.json", PublicationManifest)
             if (previous.target, previous.write_scope) != (request.target, request.write_scope):
                 continue
+            wanted_type = delivery_type if delivery_type is not None else request.delivery_type
+            wanted_method = publication_method if publication_method is not None else request.publication_method
+            if (previous.delivery_type, previous.publication_method) != (wanted_type, wanted_method):
+                raise DevflowError("GATE_FAILED", "目标已有另一交付类型或发布方式的记录；不能用新类型继承或覆盖原目标", ExitCode.GATE_FAILED)
             if previous.state != "verified":
-                raise DevflowError("GATE_FAILED", "finish or reconcile the previous remote publication before updating it", ExitCode.GATE_FAILED)
+                raise DevflowError("GATE_FAILED", "前一次发布会话尚未通过线上验收，需完成或对账（reconcile）；保持原目标和失败证据，不自动切换或继续提交替代稿", ExitCode.GATE_FAILED)
             receipt = self.repository.read_artifact(request.project, current, "publication/receipt.json", PublicationReceipt)
+            self._validate_delivery_binding(previous, receipt)
             layout = self.repository.read_artifact(request.project, current, "publication/layout.json", NativeBoardBundle)
             parent = journal.plan.parent
             if (previous.run_id != current or previous.accepted_digest != parent.verified_digest
                 or previous.layout_digest != digest(layout) or layout.accepted_digest != previous.accepted_digest
-                or previous.publication_id != digest((previous.accepted_digest, previous.target, previous.write_scope, digest(previous.reference)))
+                or previous.publication_id != digest((previous.accepted_digest, previous.target, previous.write_scope,
+                                                     digest(previous.reference), previous.original_delivery_type,
+                                                     previous.delivery_type, previous.publication_method))
                 or (receipt.publication_id, receipt.accepted_digest, receipt.target, receipt.write_scope, receipt.layout_digest, receipt.objects) !=
                    (previous.publication_id, previous.accepted_digest, previous.target, previous.write_scope, previous.layout_digest, previous.objects)):
                 raise DevflowError("GATE_FAILED", "previous publication is not bound to the accepted parent", ExitCode.GATE_FAILED)
-            if not self.validator.validate(previous.reference, receipt, layout).passed:
+            if not self.validator.validate(previous.reference, receipt, layout).passed or previous.delivery_report is None or not previous.delivery_report.online_accepted:
                 raise DevflowError("GATE_FAILED", "previous remote ownership evidence has changed", ExitCode.GATE_FAILED)
             return previous, receipt
         return None
@@ -566,6 +582,14 @@ class FeishuPublisher:
             raise DevflowError("GATE_FAILED", "publish requires the active accepted baseline", ExitCode.GATE_FAILED)
         if not request.target or not request.write_scope or not request.execution_approval:
             raise DevflowError("AUTHORIZATION_REQUIRED", "publish needs explicit target, write scope and authorization reference", ExitCode.UNAUTHORIZED)
+        try:
+            original, selected, method, type_authorization = validate_delivery_request(
+                manifest.delivery_type, request.delivery_type, request.publication_method,
+                request.type_change_selection)
+        except PermissionError as exc:
+            raise DevflowError("AUTHORIZATION_REQUIRED", str(exc), ExitCode.UNAUTHORIZED) from exc
+        except ValueError as exc:
+            raise DevflowError("GATE_FAILED", str(exc), ExitCode.GATE_FAILED) from exc
         if request.reference_path:
             reference = from_dict(ReferenceBundle, json.loads(_read(request.reference_path)))
             for path in (reference.raw_path, reference.preview_path):
@@ -579,25 +603,38 @@ class FeishuPublisher:
         model = self.repository.read_artifact(request.project, request.run_id, "flow-model.json", FlowModel)
         annotations = self.repository.read_artifact(request.project, request.run_id, "annotations.json", SemanticAnnotations)
         layout = self.builder.build(model, reference, annotations, baseline.verified_digest)
-        identity = digest((baseline.verified_digest, request.target, request.write_scope, digest(reference)))
+        initial = delivery_report(original_delivery_type=original, delivery_type=selected,
+                                  delivered_delivery_type="", type_change_selection=type_authorization,
+                                  local_status={"structure": "passed", "render": "not_run", "geometry": "not_run"},
+                                  online_structure="not_run", online_geometry="not_run",
+                                  blockers=("线上结构与几何证据尚未提供",))
+        identity = digest((baseline.verified_digest, request.target, request.write_scope, digest(reference), original, selected, method))
         path = self._path(request.project, request.run_id, "manifest.json")
         if path.exists():
             existing = self.repository.read_artifact(request.project, request.run_id, "publication/manifest.json", PublicationManifest)
             if existing.publication_id != identity or existing.layout_digest != digest(layout):
                 raise DevflowError("GATE_FAILED", "publication target/reference changed; do not overwrite recorded remote objects", ExitCode.GATE_FAILED)
-            return DomainCommandResult(existing.state, {"publication_id": identity, "state": existing.state, "objects": existing.objects}, str(path))
-        previous = self._previous(request)
+            return DomainCommandResult(existing.state, {"publication_id": identity, "state": existing.state,
+                "objects": existing.objects, "online_accepted": bool(existing.delivery_report and existing.delivery_report.online_accepted),
+                "original_goal_complete": bool(existing.delivery_report and existing.delivery_report.original_goal_complete),
+                "delivery_report": to_dict(existing.delivery_report)}, str(path))
+        previous = self._previous(request, selected, method)
         if previous and previous[0].publication_id == identity and previous[0].layout_digest == digest(layout):
+            if previous[0].delivery_report is None or not previous[0].delivery_report.online_accepted:
+                raise DevflowError("GATE_FAILED", "前一次发布不能作为已验收结果复用", ExitCode.GATE_FAILED)
             inherited = replace(previous[0], run_id=request.run_id)
             self.repository.write_artifact(request.project, request.run_id, "publication/layout.json", layout)
             self.repository.write_artifact(request.project, request.run_id, "publication/receipt.json", previous[1])
             self.repository.write_artifact(request.project, request.run_id, "publication/manifest.json", inherited)
             return DomainCommandResult("verified", {"publication_id": identity, "state": "verified", "target": request.target,
-                                       "online_verified": True, "reused": True}, str(path))
+                                       "online_verified": True, "online_accepted": True, "reused": True,
+                                       "original_goal_complete": inherited.delivery_report.original_goal_complete,
+                                       "independent_delivery_accepted": inherited.delivery_report.independent_delivery_accepted,
+                                       "delivery_report": to_dict(inherited.delivery_report)}, str(path))
         publication = PublicationManifest(identity, request.run_id, baseline.verified_digest, request.target, request.write_scope,
             request.execution_approval, reference, digest(layout), "prepared", (), "", (),
             previous[0].publication_id if previous else "", previous[1].remote_after_digest if previous else "",
-            previous[0].objects if previous else ())
+            previous[0].objects if previous else (), original, selected, method, type_authorization, initial)
         self.repository.write_artifact(request.project, request.run_id, "publication/layout.json", layout)
         for index, scene in enumerate(layout.scenes):
             self.repository.write_artifact(request.project, request.run_id, f"publication/scene-{index}.dsl.json", self.builder.dsl(scene))
@@ -612,14 +649,22 @@ class FeishuPublisher:
                 "Read remote objects before every write/retry. If expected_remote_digest is set, the actual target scope digest must equal it before an update. Only update matching owned_objects board/node IDs. Preserve retired scenes and all unregistered objects; create new scene objects only within the authorized scope. Changed or uncertain writes require reconciliation, not duplicate insertion.",
                 "Write only the authorized target scope, immediately collect a written receipt with object IDs and digest.",
                 "Double-export online preview and native structure, visually review, then collect the verified receipt.",
+                "回执必须绑定实际目标、实际回读版本、发布方式及明确选择的替代类型（type_change_selection）；不得根据写前声明推断缺失字段。原生泳道卡是独立类型，不是时序图的等价排版。",
+                "原始线上结构需对比已验收时序结构，线上实际排版需绑定本次回读预览的测量；结构、几何、类型分别报告，不能用旧预览或本地结果代替。",
+                "线上失败保持原目标未完成，不继承已授权写入为其他类型的许可；优先恢复原内容，不自动切换布局器、转换器或发布路径。",
                 "Do not overwrite user objects, use SVG fallback, or treat a simulated/local result as online success."]})
         self.repository.write_artifact(request.project, request.run_id, "publication/manifest.json", publication)
-        return DomainCommandResult("prepared", {"publication_id": identity, "state": "prepared", "online_verified": False}, str(path))
+        return DomainCommandResult("prepared", {"publication_id": identity, "state": "prepared", "online_verified": False,
+                                                "online_accepted": False, "original_goal_complete": False,
+                                                "delivery_report": to_dict(initial)}, str(path))
 
     def collect(self, request, publication, active_baseline=True):
         if not request.receipt_path:
             raise DevflowError("INVALID_ARGUMENT", "publish collect requires --receipt", ExitCode.ARGUMENT)
         receipt = from_dict(PublicationReceipt, json.loads(_read(request.receipt_path)))
+        self._validate_delivery_binding(publication, receipt)
+        if publication.state == "failed":
+            raise DevflowError("GATE_FAILED", "线上验收已失败；该发布路径停止，不能靠重交成功回执改写原目标状态", ExitCode.GATE_FAILED)
         if not active_baseline:
             # A superseded run can finish reviewing an already recorded write,
             # but cannot attest a fresh write or change its remote outcome.
@@ -639,7 +684,7 @@ class FeishuPublisher:
             previous = self.repository.read_artifact(request.project, request.run_id, "publication/receipt.json", PublicationReceipt)
             if digest(previous) != digest(receipt):
                 raise DevflowError("GATE_FAILED", "different receipt for verified publication", ExitCode.GATE_FAILED)
-            return DomainCommandResult("verified", {"publication_id": publication.publication_id, "target": publication.target, "online_verified": True}, str(self._path(request.project, request.run_id, "manifest.json")))
+            return self.check(request, publication)
         if publication.objects and publication.objects != receipt.objects:
             raise DevflowError("GATE_FAILED", "retry attempted to replace recorded remote object identities", ExitCode.GATE_FAILED)
         if publication.expected_remote_digest and receipt.remote_precondition_digest != publication.expected_remote_digest:
@@ -665,21 +710,94 @@ class FeishuPublisher:
         self.repository.write_artifact(request.project, request.run_id, "publication/receipt.json", receipt)
         report = self.validator.validate(publication.reference, receipt, layout)
         self.repository.write_artifact(request.project, request.run_id, "publication/validation.json", report)
-        if receipt.status == "verified" and report.passed:
+        actual_type = publication.delivery_type
+        if receipt.observed_delivery_type and receipt.observed_delivery_type != publication.delivery_type:
+            actual_type = receipt.observed_delivery_type
+        for item in receipt.exports:
+            try:
+                observed = native_delivery_type(json.loads(_read(item.remote_native_path))["nodes"])
+            except (OSError, ValueError, KeyError, TypeError, DevflowError):
+                observed = "unknown"
+            if observed != publication.delivery_type:
+                actual_type = observed
+                break
+        # 原生结构/样式核验不能替代真实线上排版，几何量测必须绑定本次实际回读预览。
+        geometry_problems = []
+        for item in receipt.exports:
+            geometry_problems.extend(geometry_evidence_problems(
+                item.online_geometry_report, target=publication.target, scene_id=item.scene_id,
+                preview_path=item.remote_preview_path, preview_digest=item.remote_preview_digest,
+                placement_digest=bytes_digest(_read(item.remote_native_path))))
+        if not receipt.exports:
+            geometry_problems.append("缺少本目标导出及几何报告")
+        validated = receipt.status == "verified" and report.passed
+        online_structure = STATUS_PASSED if validated else (
+            STATUS_NOT_RUN if receipt.status == "written" and report.passed else STATUS_FAILED)
+        online_geometry = STATUS_PASSED if validated and not geometry_problems else (
+            STATUS_FAILED if validated else STATUS_NOT_RUN)
+        # 本地实际渲染几何是独立交付的另一项必要证据，不能用线上几何替代。
+        local_problems = []
+        for item in receipt.exports:
+            local_problems.extend(geometry_evidence_problems(
+                item.local_geometry_report, target="local", scene_id=item.scene_id,
+                preview_path=item.local_preview_path, preview_digest=item.local_preview_digest,
+                placement_digest=bytes_digest(_read(item.local_native_path))))
+        if not receipt.exports:
+            local_problems.append("缺少本地实际渲染的几何报告")
+        local_geometry = STATUS_PASSED if not local_problems else (
+            STATUS_FAILED if local_problems and receipt.exports and any(item.local_geometry_report is not None for item in receipt.exports)
+            else STATUS_NOT_RUN)
+        local_status = {"structure": STATUS_PASSED if report.passed else STATUS_FAILED,
+                        "render": STATUS_NOT_RUN, "geometry": local_geometry}
+        if local_geometry == STATUS_PASSED:
+            local_status["render"] = STATUS_PASSED
+        final = delivery_report(
+            original_delivery_type=publication.original_delivery_type, delivery_type=publication.delivery_type,
+            delivered_delivery_type=actual_type,
+            type_change_selection=receipt.type_change_selection,
+            local_status=local_status,
+            online_structure=online_structure,
+            online_geometry=online_geometry, blockers=tuple(geometry_problems[:10]))
+        updated = replace(updated, delivery_report=final)
+        if final.online_accepted:
             updated = replace(updated, state="verified")
-            self.repository.write_artifact(request.project, request.run_id, "publication/manifest.json", updated)
-            return DomainCommandResult("verified", {"publication_id": publication.publication_id, "target": publication.target, "online_verified": True}, str(self._path(request.project, request.run_id, "manifest.json")))
+        elif receipt.status != "written":
+            updated = replace(updated, state="failed", diagnostics=("online structure/visual verification incomplete",))
+        self.repository.write_artifact(request.project, request.run_id, "publication/delivery-report.json", final)
+        self.repository.write_artifact(request.project, request.run_id, "publication/manifest.json", updated)
+        if final.online_accepted:
+            return DomainCommandResult(updated.state, {"publication_id": publication.publication_id, "target": publication.target,
+                "delivery_type": publication.delivery_type, "deprecated_online_verified": True, "online_verified": True,
+                "online_accepted": final.online_accepted, "original_goal_complete": final.original_goal_complete,
+                "independent_delivery_accepted": final.independent_delivery_accepted,
+                "delivery_report": to_dict(final)}, str(self._path(request.project, request.run_id, "manifest.json")))
         if receipt.status != "written":
-            self.repository.write_artifact(request.project, request.run_id, "publication/manifest.json", replace(updated, state="failed", diagnostics=("online structure/visual verification incomplete",)))
             raise DevflowError("GATE_FAILED", "remote write recorded, online structure/visual verification failed", ExitCode.GATE_FAILED,
                                details_path=str(self._path(request.project, request.run_id, "validation.json")))
-        return DomainCommandResult("written", {"publication_id": publication.publication_id, "online_verified": False}, str(self._path(request.project, request.run_id, "manifest.json")))
+        return DomainCommandResult("written", {"publication_id": publication.publication_id, "online_verified": False,
+            "online_accepted": False, "original_goal_complete": False,
+            "delivery_report": to_dict(final)}, str(self._path(request.project, request.run_id, "manifest.json")))
 
     def check(self, request, publication):
         receipt = self.repository.read_artifact(request.project, request.run_id, "publication/receipt.json", PublicationReceipt)
+        self._validate_delivery_binding(publication, receipt)
         layout = self.repository.read_artifact(request.project, request.run_id, "publication/layout.json", NativeBoardBundle)
         report = self.validator.validate(publication.reference, receipt, layout)
-        if not report.passed or publication.state != "verified":
+        delivery = publication.delivery_report
+        if not report.passed or publication.state != "verified" or delivery is None or not delivery.online_accepted:
             raise DevflowError("GATE_FAILED", "saved online publication evidence does not verify", ExitCode.GATE_FAILED,
                                details_path=str(self._path(request.project, request.run_id, "manifest.json")))
-        return DomainCommandResult("verified", {"publication_id": publication.publication_id, "online_verified": True, "target": publication.target, "report": report}, str(self._path(request.project, request.run_id, "manifest.json")))
+        return DomainCommandResult("verified", {"publication_id": publication.publication_id, "online_verified": True,
+            "online_accepted": delivery.online_accepted, "original_goal_complete": delivery.original_goal_complete,
+            "independent_delivery_accepted": delivery.independent_delivery_accepted,
+            "delivery_report": to_dict(delivery), "target": publication.target, "report": report}, str(self._path(request.project, request.run_id, "manifest.json")))
+
+    @staticmethod
+    def _validate_delivery_binding(publication, receipt):
+        if (receipt.original_delivery_type, receipt.delivery_type, receipt.publication_method, receipt.type_change_selection) != (
+                publication.original_delivery_type, publication.delivery_type, publication.publication_method, publication.type_change_selection):
+            raise DevflowError("GATE_FAILED", "回执的交付类型、发布方式或替代类型选择与写前声明不一致；原目标未完成", ExitCode.GATE_FAILED)
+        try:
+            validate_delivery_request(receipt.original_delivery_type, receipt.delivery_type, receipt.publication_method, receipt.type_change_selection)
+        except (PermissionError, ValueError) as exc:
+            raise DevflowError("GATE_FAILED", "回执未绑定有效的发布方式及替代类型授权；原目标未完成", ExitCode.GATE_FAILED) from exc

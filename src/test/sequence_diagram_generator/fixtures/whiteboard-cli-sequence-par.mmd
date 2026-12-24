@@ -1,0 +1,19 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant O as 服务
+    participant D as 存储
+    activate U
+    U->>O: 提交
+    activate O
+    par 并行
+        O->>D: 写
+        activate D
+        D-->>O: 确认
+        deactivate D
+    and 另一支
+        O->>O: 自检
+    end
+    O-->>U: 完成
+    deactivate O
+    deactivate U

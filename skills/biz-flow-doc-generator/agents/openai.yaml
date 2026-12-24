@@ -4,44 +4,224 @@ interface:
   default_prompt: >-
     Use $biz-flow-doc-generator with the installed devflow CLI, routing only through
     devflow biz-flow with an explicit --project. Follow SKILL.md and its required
-    references. First inventory the whole project with discover and check --stage
+    references. This Skill is language- and framework-agnostic: read the committed
+    source in whatever languages the project uses. Follow call sites, receiver and
+    handler bindings, configuration and callbacks to the implementation that decides
+    the observable result. An opaque framework dispatcher still requires analysis
+    of bound repository-local handlers and their business branches and effects.
+    Treat frozen facts as leads, not the limit of investigation. Ask what state, decisions
+    and external interactions each business step actually depends on. Thin wrappers,
+    generic operations, callbacks or components assembled into the same execution
+    boundary may hide real reads, writes or remote interactions; follow their actual
+    implementation even when it is in another component or versioned dependency used
+    by the entry. Freeze explicitly proven dependency sources with prepare
+    --dependency-sources <state JSON> under references/behavior-evidence.md; read
+    devflow schema biz-flow.dependency-sources. Use fixed local Git commits or immutable
+    source archives with actual version binding, never dependency working trees, guessed
+    identities, builds or automatic downloads. New sources require coordinator review and
+    new prepare. Internal composition is not a new service lifeline, but it does not
+    erase an actual database, middleware or external boundary from the diagram.
+    Never infer absence of persistence from empty or unresolved frozen persistence facts
+    or from a passed gate. Omit a database lifeline only when closed interaction coverage
+    proves no relevant persistence; retain the specific proof gap when behavior
+    or its real object cannot be established. First
+    inventory the whole project with discover and check --stage
     entries, show the complete business overview and resolve source-checkable doubts.
-    Honor existing classification authorization. Then prepare, execute the frozen
-    tasks with current-session native agents under references/agent-orchestration.md,
-    and collect evidence-bound analysis or typed evidence requests under
-    references/behavior-evidence.md. Read only the task commit snapshot. Reanalyze
+    Stage entries may expose unresolved registration candidates for module-scoped
+    work, but full-scope check/verify/accept requires a fixed-commit
+    registration_assessment for every unresolved candidate, with conclusion
+    not_an_entry or entry. Its evidence_refs must contain complete
+    proof objects (evidence_id, file, line, end_line, content_hash, declaration_id),
+    not ID-only strings. not_an_entry closes only that candidate, while entry
+    requires a new discover and cannot be added directly to mapping.
+    When discover, prepare or check returns up_to_date, still read and directly display
+    change_review_summary, including review_status and reviewed_run_id to name the accepted
+    run that performed review. legacy_run_without_review and review_target_mismatch never
+    mean reviewed; do not infer a conclusion from an empty report. Early acceptance
+    requires the current contract, source-set binding and independently reviewed interaction
+    evidence. Follow the local
+    references/analysis-policy.md and references/version-management.md.
+    For the QA workspace workflow verify installed support for --project <测试仓根> --service <服务ID>.
+    Read repositories from the QA workspace's committed qa/conf/config.yaml; reject old mappings containing branch. Resolve the read-only business repository from the mapping and treat any local full commit SHA as a target regardless of checked-out branch or detached HEAD. The mapping digest covers repository fields only.
+    Keep durable service documents in the QA workspace docs/biz-flow/<service_id>/ and use the reported review paths.
+    For test-generation handoff keep one full-repository acceptance per repository target under references/version-management.md.
+    Pass the same full SHA to discover --commit, check --stage entries --commit and prepare --commit. Omitting --commit freezes the business repository HEAD once at command start. Return the
+    full-scope accepted manifest, matching verification report, version lock,
+    mapping and Markdown paths and digests, or redacted blockers.
+    Wait for a committed QA mapping and a classification confirmation for the selected
+    service and target. A request to initialize or generate leaves classification
+    pending. Use the user's explicit Git commit authorization if granted.
+    Before analysis run review-changes with the same explicit project/service binding and
+    selected commit. Read its review_items and reconcile each assigned item exactly once in
+    analysis.change_review, including the evidence and undetermined-file handling required
+    by the local references/analysis-policy.md and references/verification.md. Never overwrite
+    the prepare report with the review-changes report, and never treat either as reuse.
+    A change review report unavailable for this run must not advance the accepted baseline;
+    follow the final CLI rejection rather than collecting a candidate as accepted.
+    Then prepare and execute the frozen tasks with current-session native agents
+    under references/agent-orchestration.md.
+    Dispatch at most 10 independent child agents concurrently (the main Agent is not
+    counted). Respect the shared host limit without nested spawning. Refill slots with ready tasks and report parallelism only from observed overlap.
+    Collect evidence-bound analysis or typed evidence requests under
+    references/behavior-evidence.md. Read only frozen task sources. Require analysis.sources_hash
+    and business_flow.sources proof source_id (project or a frozen dependency ID), plus
+    business_flow.interaction_coverage and interactions according to the actual entry-analysis
+    schema. Cover the root (whose call_ids must be empty), every frozen call/context and related branch/effect, and newly
+    discovered paths until a proved interaction, true external boundary or proved absence of
+    relevant interaction; follow same-process delegation and block unresolved paths.
+    Annotations alone cannot satisfy acceptance; do not add language/framework-specific
+    adapters or infer read/write actions from names. Reanalyze
     replacement runs with new receipts; never copy facts, invent success or clear
-    gaps by prose. Frozen flow determines the sequenceDiagram with autonumber and
-    branch matrix. Keep business scope, the complete entry inventory and analysis
-    status only in the overview; module files contain titles and entry flows. Preserve core contracts, locks, ownership, redaction and the sole
-    version file docs/biz-flow/biz-flow-doc-generator-version.json. Run check, two
-    consecutive successful verify calls and accept before advancing the baseline;
-    restart both verify passes after a failure. Keep accepted runs accepted during
-    later verification. Module-filtered acceptance never advances the project baseline.
+    gaps by prose. Static gaps are analysis_required inputs; assess them with
+    grouped finding_ids and use blocked only for a rejected Agent submission.
+    Frozen flow determines the structured business branch analysis rendered directly
+    into each entry Markdown as an embedded Mermaid `sequenceDiagram` with `autonumber`
+    and a `业务条件 | 执行行为 | 业务结果` table. Every matrix row must declare
+    `visibility: business` or `visibility: technical`; the reader table renders only
+    business branches and is omitted when there is none. Technical validation,
+    null/empty guards, parameter checks, lock contention, retries and infrastructure
+    failures stay in the analysis matrix and never enter the table. Do not render
+    `输入`, `结果` or `失败` paragraphs above or below a diagram. Do not link or generate Draw.io
+    artifacts; the Markdown itself must remain renderable. Keep
+    business scope, the complete entry inventory and analysis status only in the
+    overview; module files contain titles and entry summaries. Preserve core contracts, locks, ownership, redaction and the sole
+    version file docs/biz-flow/biz-flow-doc-generator-version.json. The coordinator independently
+    reads the actual source paths for every entry, checks omissions and closed no-interaction
+    conclusions against the result, and records entry-keyed interaction_review in the top-level
+    submission with the run/task/result/source binding and actual review tool references.
+    Reassign incomplete analysis with a new attempt, not patched results under old receipts.
+    Validate the complete submission using inspect --validate-result before collect. Run check and two
+    consecutive successful verify calls with the same run_id and candidate. Require
+    mermaid_render and mermaid_layout before accept. Stop at a failed gate, repair it
+    and rerun check and both verify calls. Report mermaid_layout=not_run only as a historical
+    read-only status of an older acceptance; schema 12/protocol 5.3 requires all six gates.
+    No five-gate record can establish current acceptance, up_to_date or downstream handoff.
+    Recheck a collected candidate's binding to resume it by run_id.
+    Use discover --refresh for a requested same-commit revision when supported.
+    Module-filtered acceptance does not advance the project baseline. Document
+    acceptance writes to the local QA workspace. Production deployment and business
+    execution require their own workflow and explicit authorization.
     Reject snapshot directory aliases and stop baseline advancement on cleanup failure.
-    Return Chinese business
-    summaries and redacted authoritative report paths, source/coverage/phase status;
-    stop when paths are unsafe, ownership is ambiguous, evidence is missing or
-    validation fails. Report unsupported semantics and partial completion accurately.
+    Return Chinese business summaries and redacted authoritative report paths, with
+    each service's phase, coverage and elapsed time when available. Report
+    unsupported semantics and partial completion accurately, and stop when paths are
+    unsafe, ownership is ambiguous, evidence is missing or validation fails.
     Use explicitly authorized serial analysis only under the Skill's fallback rules.
     Keep the fixed target commit, persistent module mapping and confirmation signature.
     Use source-proven resolutions under references/behavior-evidence.md; never waive unknown IO.
-    Resume pending tasks with original receipts for reusable results; record batch_id.
+    review.outcome and, when business rows exist, at least one business matrix result
+    require fixed-commit source proofs. Review evidence for the delegation, actual
+    implementation or proven external contract, and observable result. Use boundary
+    only for external behavior and retain caller-observed responses, writes, state
+    changes and failures. If the fixed commit cannot select a result-changing
+    implementation, record the call site and unresolved proof and block that entry.
+    Distinguish acceptance of asynchronous work from background completion.
+    Submit evidence_request only for fact_rebuild_required findings.
+    Resume pending tasks with original receipts for reusable results; retain otherwise
+    valid results in review_required awaiting independent review without claiming them reusable;
+    record batch_id.
+    Require Skill 6.11.0, domain schema 12, host protocol 5.3 and adapter 6.8.0.
     Reject unsupported run schema, host protocol, adapter or task-package domain;
     require a new prepare, never convert history or silently fall back to an older run.
     Report each gate's executed/passed status and partial module acceptance accurately.
+    In biz-flow diagrams use the caller, every microservice actually participating,
+    source-backed external services, third-party middleware, the database boundary and
+    Kafka. Controllers, domain services, repositories, mappers, SDK wrappers, scheduled
+    handlers, thread pools, executors and physical tables are not lifelines. Derive the
+    current microservice name from committed project evidence such as build metadata,
+    module layout or application configuration; never assume a package or naming
+    convention, and never use a domain service, controller, handler or entry function
+    as that lifeline. Every database read/write message must
+    include the exact physical object name, its Chinese business description and the
+    action, such as `查询 t_user（用户表）用户名是否存在`. Every Kafka/message-middleware
+    message must name the concrete topic, such as
+    `发送预约取消事件到 topic: appointment_cancelled`. Every declared lifeline — including the calling actor and
+    every technical lifeline — must have paired `activate`/`deactivate` blocks;
+    there is no actor exception. Both the sender and receiver of every message must
+    be on their own activation bar at that message; keep a participant active
+    through its return. An alias has at most one open activation window at a time:
+    never activate an already-active alias, and never close then reopen the same
+    alias with only blank lines or evidence/interaction comments between. Split
+    only at an independently evidenced processing boundary, not for layout padding.
+    When a generated biz-flow reading diagram has `activate` before its first actual
+    statement, the generator adds the minimum number of fully transparent, text-free
+    outer `rect rgba(0, 0, 0, 0)` backgrounds (each closed by `end`) so Mermaid gives
+    leading activation bars native top spacing. Do not hand-add visible fills, strokes,
+    labels, fake messages or notes; never use them to replace activation or hide
+    collisions, and never apply the whiteboard normalizer to local Mermaid. When persistence is
+    proved, include the independently proved database identity and every proved object
+    message; missing or unknown persistence facts do not prove absence, so first check
+    what the stated internal step really performs. Only an understood flow with no
+    persistence should omit the database boundary; if behavior or storage identity is
+    still unproved, keep the entry unresolved. When persistence is absent, do not invent
+    a storage call just to fill the diagram.
+    Write a summary naming the actual business behavior. Reject generic whole-phrase
+    templates or numbered subflow titles. In the actual rendered single diagram,
+    overview or child diagram, verify that each result-affecting branch has its
+    source-bound condition, action and result, with a matching evidence-linked
+    matrix row. Retain every declared interaction as a visible message with true endpoints,
+    objects, actions, conditions, phase and proved order, sent by the actual technical initiator.
+    Bind it through adjacent %% interaction:<id> and
+    %% evidence:<id> comments to the same message. Each interaction must occur exactly once
+    in actual reading diagrams, including its responsible subflow; never rely on the unused
+    complete analysis diagram or matrix. Reconcile graph messages and the interaction inventory
+    in both directions. Technical rows stay in analysis.
+    See references/appointment-capacity.md for source, evidence and diagram examples.
+    A parent overview cannot repeat a child's
+    condition, action or result, and a table/controller/repository/mapper/worker/
+    executor cannot be a lifeline.
+    Complex entries require a presentation reading layer; short entries stay as one
+    complete diagram.
+    A remote service called by another remote service keeps a separate lifeline.
+    Trace every reachable branch before choosing Mermaid syntax. Split only when one
+    clearly identifiable business branch is itself long/large and has an independent
+    internal input/result/failure boundary (those fields are not rendered). A short
+    linear flow or an async hand-off alone is
+    not a subflow. When split, the parent overview contains only trigger, branch
+    entry/exit and final result; it must not duplicate the child condition/action/result
+    rows. Assign each original matrix row exactly once via covers, preserving its evidence
+    and hiding technical rows even when merging business rows. A navigation-only overview
+    needs no matrix row. The overview includes caller request, service activation, stage
+    request/return messages and final result; every overview subflow marker must have a
+    visible stage message naming the child flow
+    as `<子流程标题>【子流程】`. Do not use notes or placeholders to hide behavior.
+    Express prerequisites, conversions, branches, asynchronous hand-offs and unconfirmed
+    completion with real messages, control blocks, asynchronous stages, subflows or the matrix.
+    Preserve nested
+    alt blocks for dependent decisions and give every branch its own result or explicit
+    termination; do not add a success return outside the branch.
     Read the behavior_report returned by prepare/resume and diagnose each entry from
     its exact frozen receiver, declaration signature, dependency version, configuration
     and controls. Zero gaps still require real analysis; use only implemented evidence
-    semantics and reanalyze every required task in a replacement package. Unknown
+    semantics and reanalyze every required task in a replacement package whose facts
+    were rebuilt. Follow the layered incremental filter in references/analysis-policy.md:
+    an entry reuses the last accepted analysis only when its registration facts,
+    reachable source including frozen dependencies, adapter version and verifiable
+    baseline evidence and independent interaction review are unchanged,
+    and check, both verify calls and accept always run on the final document.
+    Report reused and re-analyzed entry counts with reasons. The CLI comparison.reuse
+    is authoritative; the 6.11.0 runtime does not implement cross-package reuse, so a
+    value of none means every selected entry is re-analyzed and no old result or receipt
+    may be merged into the new package. Unknown
     executor scheduling/rejection policy remains critical.
     Preserve receiver evaluation, local constructor delegation and instance initialization
     order. Stop normal continuation after a proven throw while retaining catch and
     cleanup. Unproven external constructors, class initialization and control merges
     remain critical under references/behavior-evidence.md. Registration coverage gaps
-    block full delivery, and accepted modules never replace a full-scope run. Missing
-    Mermaid rendering blocks document acceptance; adjust timeout only after an actual timeout.
-    Before generating, modifying or verifying any sequence diagram, read references/diagram-conventions.md, the shared contract owned by the sequence-diagram-generator Skill. Apply it within this domain and stop when common or domain validation fails.
+    block full delivery, and accepted modules never replace a full-scope run. The final
+    Markdown must embed Mermaid and the business-branch table (omitted when empty);
+    missing diagrams,
+    unbalanced activations, unnamed database tables, unnamed Kafka topics or failed
+    Mermaid rendering block completion. Before generating, modifying or verifying any
+    sequence diagram, read references/diagram-conventions.md, the shared contract owned
+    by the sequence-diagram-generator Skill, references/presentation.md and
+    references/behavior-evidence.md. Preserve readable labels and measured layout in the
+    Markdown diagrams; message and participant text must never cross lifelines, arrows
+    or other labels, while control labels stay inside their own frames. Use
+    scripts/verify-layout.mjs with the installed mmdc launcher for sample diagnostics
+    under references/presentation.md. On Windows keep rendering under Node ownership
+    and leave user-level npm files and unrelated processes alone. Use the gates from
+    devflow biz-flow check and verify for publication. Keep the diagrams embedded.
 
 
 # Git source snapshot gate: target committed snapshot only; dirty and untracked source is excluded. Missing Git evidence stops analysis.

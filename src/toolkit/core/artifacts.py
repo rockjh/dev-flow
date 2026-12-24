@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+import time
 import hashlib
 from pathlib import Path
 from typing import Any
@@ -14,22 +15,26 @@ from .redaction import redact
 
 
 SKILL_VERSION = "1.0.0"
-DOMAIN_SKILL_VERSIONS = {"biz-flow": "5.2.1", "bru-api": "2.1.0", "e2e": "2.1.0"}
-DOMAIN_SKILL_VERSIONS["sequence-diagram-generator"] = "3.1.0"
+DOMAIN_SKILL_VERSIONS = {"biz-flow": "6.11.0"}
+DOMAIN_SKILL_VERSIONS["sequence-diagram-generator"] = "5.9.0"
+DOMAIN_SKILL_VERSIONS["architecture-diagram-generator"] = "1.1.0"
+DOMAIN_SKILL_VERSIONS["python-api"] = "2.2.0"
 VERSION_FILES = {
     "biz-flow": "docs/biz-flow/biz-flow-doc-generator-version.json",
-    "bru-api": "qa/contracts/bru-api-test-generator-version.json",
-    "e2e": "analysis/e2e-test-generator-version.json",
     "sequence-diagram-generator": "docs/sequence-diagram/sequence-diagram-generator-version.json",
+    "architecture-diagram-generator": "docs/architecture-diagram/architecture-diagram-generator-version.json",
+    "python-api": "qa/contracts/python-api-test-generator-version.json",
 }
 SKILL_NAMES = {
     "biz-flow": "biz-flow-doc-generator",
-    "bru-api": "bru-api-test-generator",
-    "e2e": "e2e-test-generator",
+    "python-api": "python-api-test-generator",
     "sequence-diagram-generator": "sequence-diagram-generator",
+    "architecture-diagram-generator": "architecture-diagram-generator",
 }
-ARTIFACT_ROOTS = {"biz-flow": "docs/biz-flow", "bru-api": "qa/contracts", "e2e": "analysis"}
+ARTIFACT_ROOTS = {"biz-flow": "docs/biz-flow"}
 ARTIFACT_ROOTS["sequence-diagram-generator"] = "docs/sequence-diagram"
+ARTIFACT_ROOTS["architecture-diagram-generator"] = "docs/architecture-diagram"
+ARTIFACT_ROOTS["python-api"] = "qa/contracts"
 
 
 class ProjectDomainLock:
@@ -91,16 +96,35 @@ def state_root() -> Path:
     return Path.home() / ".local" / "state" / "devflow" / "artifacts"
 
 
+def io_path(path: Path) -> Path:
+    """Windows 的工件和快照文件可超过普通路径长度。"""
+    if os.name != "nt":
+        return path
+    value = os.path.abspath(path)
+    if value.startswith("\\\\?\\"):
+        return Path(value)
+    return Path("\\\\?\\UNC\\" + value[2:] if value.startswith("\\\\") else "\\\\?\\" + value)
+
+
 def write_json(path: Path, value: Any) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    target = io_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(redact(value), ensure_ascii=False, indent=2) + "\n"
-    fd, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    fd, temporary_name = tempfile.mkstemp(prefix=".devflow-", suffix=".tmp", dir=target.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="") as stream:
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        Path(temporary_name).replace(path)
+        # Windows 的并发扫描可能短时占用目标。重试同一个原子替换。
+        for delay in (0.02, 0.05, 0.1, 0.2, None):
+            try:
+                os.replace(temporary_name, target)
+                break
+            except OSError as exc:
+                if delay is None or os.name != "nt" or getattr(exc, "winerror", None) not in {5, 32, 33}:
+                    raise
+                time.sleep(delay)
     except Exception:
         try:
             Path(temporary_name).unlink(missing_ok=True)

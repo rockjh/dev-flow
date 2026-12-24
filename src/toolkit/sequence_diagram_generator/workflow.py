@@ -9,10 +9,12 @@ from .. import __version__
 from ..core.artifacts import ProjectDomainLock, require_version_file, write_version_file, version_file
 from ..core.errors import DevflowError, ExitCode
 from . import SCHEMA_VERSION, SKILL_VERSION
-from .models import (AcceptedBaseline, CommitJournal, DiscoveryCatalog, DocumentBundle, DomainCommandResult, FlowModel,
-                     HostSubmission, RequirementSnapshot, RunManifest, RunState, SemanticAnnotations, SourceSnapshot,
-                     TaskPackage, ValidationReport, VerificationRecord, AnalysisScope, PublicationManifest, ArtifactDigest, WorkspaceGuard)
+from .delivery import SEQUENCE, STATUS_NOT_RUN, STATUS_PASSED, delivery_report
+from .models import (AcceptedBaseline, CommitJournal, DocumentBundle, DomainCommandResult, FlowModel,
+                     HostSubmission, RequirementSnapshot, RuleResult, RunManifest, RunState, SemanticAnnotations, SourceSnapshot,
+                     TaskPackage, ValidationReport, VerificationRecord, PublicationManifest, ArtifactDigest, WorkspaceGuard)
 from .repository import bytes_digest, confined, digest, from_dict, now, to_dict
+from .validation import resolve_evidence
 
 
 class SequenceWorkflow:
@@ -68,12 +70,12 @@ class SequenceWorkflow:
     def _recheck(self, context, manifest, *, check_assets=True):
         snapshot = self.scanner.snapshot(context)
         requirements = self._requirements(context, manifest)
-        report = self.validator.validate_sources(manifest.source_fingerprint, snapshot.fingerprint, manifest.adapter_fingerprint,
-                                                 self.scanner.registry.fingerprint(), manifest.requirement_hash, requirements)
+        report = self.validator.validate_sources(manifest.source_fingerprint, snapshot.fingerprint,
+                                                 manifest.requirement_hash, requirements)
         if manifest.input_hash and manifest.input_hash != digest(requirements):
             raise DevflowError("GATE_FAILED", "bound input snapshot changed; start a new discover", ExitCode.GATE_FAILED)
         if not report.passed:
-            raise DevflowError("GATE_FAILED", "source, adapter or bound requirement snapshot changed; start a new discover", ExitCode.GATE_FAILED)
+            raise DevflowError("GATE_FAILED", "source or bound requirement snapshot changed; start a new discover", ExitCode.GATE_FAILED)
         if manifest.state in {RunState.PREPARED, RunState.COLLECTED, RunState.VERIFIED}:
             guard = self.repository.read_artifact(context, manifest.run_id, "workspace-guard.json", WorkspaceGuard)
             current = self._workspace_guard(context)
@@ -115,44 +117,43 @@ class SequenceWorkflow:
                 raise DevflowError("INVALID_ARGUMENT", "requirement mode requires one explicit requirement input", ExitCode.ARGUMENT)
             if request.intent == "description" and request.description_input is None:
                 raise DevflowError("INVALID_ARGUMENT", "description intent requires a description input", ExitCode.ARGUMENT)
-            catalog = self.scanner.discover(snapshot)
-            selected = []
-            for selector in request.entry_selectors:
-                matches = [symbol for symbol in catalog.symbols if selector in {symbol.symbol_id, symbol.qualified_name, symbol.qualified_name + symbol.signature}]
-                if not matches:
-                    raise DevflowError("TARGET_NOT_FOUND", f"entry selector not found: {selector}", ExitCode.NOT_FOUND)
-                if len(matches) != 1:
-                    raise DevflowError("TARGET_AMBIGUOUS", f"entry selector needs a complete signature: {selector}", ExitCode.AMBIGUOUS)
-                selected.append(matches[0].symbol_id)
-            if len(selected) != len(set(selected)):
-                raise DevflowError("INVALID_ARGUMENT", "entry selectors contain duplicates", ExitCode.ARGUMENT)
+            declared = tuple(dict.fromkeys(selector.strip() for selector in request.entry_selectors))
+            if any(not selector for selector in declared):
+                raise DevflowError("INVALID_ARGUMENT", "entry declarations must be non-blank", ExitCode.ARGUMENT)
+            if request.intent == "implementation" and not declared:
+                raise DevflowError("INVALID_ARGUMENT", "implementation intent requires at least one explicit --entry", ExitCode.ARGUMENT)
             run_id = self.repository.new_id()
             source_kind = "requirement" if request.intent == "proposal" else "description" if request.intent == "description" else "code"
             manifest = RunManifest(run_id, context.identity, str(context.project), request.intent, "", "", RunState.DISCOVERED,
-                __version__, SKILL_VERSION, SCHEMA_VERSION, snapshot.fingerprint, digest(requirements) if requirements else "", self.scanner.registry.fingerprint(),
-                digest(baseline), tuple(selected), (), (), now(), source_kind, digest(requirements) if requirements else "", tuple(s.segment_id for s in requirements.segments) if requirements else ())
+                __version__, SKILL_VERSION, SCHEMA_VERSION, snapshot.fingerprint, digest(requirements) if requirements else "",
+                digest(baseline), declared, (), (), now(), source_kind, digest(requirements) if requirements else "",
+                tuple(s.segment_id for s in requirements.segments) if requirements else (),
+                SEQUENCE)
             self.repository.create(context, manifest)
-            for name, value in (("source-snapshot.json", snapshot), ("discovery.json", catalog)):
-                manifest = self.repository.record(context, manifest, name, value)
+            manifest = self.repository.record(context, manifest, "source-snapshot.json", snapshot)
             if requirements:
                 manifest = self.repository.record(context, manifest, "requirements.json", requirements)
                 manifest = self.repository.record(context, manifest, "input.json", requirements)
             self.repository.save(context, manifest)
-            return self._result(context, manifest, entries=len(catalog.symbols), registered=sum(s.selection_type == "registered" for s in catalog.symbols),
-                                selected_ids=manifest.selected_ids, catalog_path=self._path(context, run_id, "discovery.json"), gaps=len(catalog.gaps))
+            return self._result(context, manifest, entries=len(declared), selected_ids=manifest.selected_ids,
+                                source_commit=snapshot.git_commit, source_fingerprint=snapshot.fingerprint,
+                                segments=list(manifest.selected_segment_ids))
 
     def prepare(self, request):
         context = request.project
         if request.execution_mode not in {"native", "serial"}:
             raise DevflowError("INVALID_ARGUMENT", "execution mode must be native or serial", ExitCode.ARGUMENT)
-        if not request.confirm or request.all_entries and request.selected_entry_ids or len(set(request.selected_entry_ids)) != len(request.selected_entry_ids):
+        if not request.confirm or len(set(request.selected_entries)) != len(request.selected_entries):
             raise DevflowError("INVALID_ARGUMENT", "--confirm and an unambiguous entry selection are required", ExitCode.ARGUMENT)
         if request.execution_mode == "serial" and not request.execution_approval.strip():
             raise DevflowError("AUTHORIZATION_REQUIRED", "serial mode needs an existing explicit session authorization reference", ExitCode.UNAUTHORIZED)
         with self._operation(context, request.run_id, (RunState.DISCOVERED,)) as manifest:
             snapshot, requirements = self._recheck(context, manifest)
-            catalog = self.repository.read_artifact(context, request.run_id, "discovery.json", DiscoveryCatalog)
-            selected_ids = request.selected_entry_ids or manifest.selected_ids
+            entries = tuple(entry.strip() for entry in request.selected_entries) or tuple(manifest.selected_ids)
+            if any(not entry for entry in entries):
+                raise DevflowError("INVALID_ARGUMENT", "entry declarations must be non-blank", ExitCode.ARGUMENT)
+            if not set(entries) <= set(manifest.selected_ids):
+                raise DevflowError("TARGET_NOT_FOUND", "selected entry is not in the declared scope", ExitCode.NOT_FOUND)
             if manifest.intent in {"proposal", "description"}:
                 available = tuple(segment.segment_id for segment in requirements.segments) if requirements else ()
                 selected_segments = tuple(request.selected_segment_ids) or manifest.selected_segment_ids
@@ -164,27 +165,22 @@ class SequenceWorkflow:
                     raise DevflowError("TARGET_NOT_FOUND", "selected segment is not in this input", ExitCode.NOT_FOUND)
             else:
                 selected_segments = ()
-            if request.all_entries:
-                selected_ids = tuple(symbol.symbol_id for symbol in catalog.symbols)
-            elif not selected_ids:
-                raise DevflowError("INVALID_ARGUMENT", "choose --entry-id or --all-entries; no implicit all-entry selection", ExitCode.ARGUMENT)
-            selected = tuple(symbol for symbol in catalog.symbols if symbol.symbol_id in selected_ids)
-            if len(selected) != len(selected_ids):
-                raise DevflowError("TARGET_NOT_FOUND", "selected entry ID is not in this discovery", ExitCode.NOT_FOUND)
-            if not selected and requirements is None:
-                raise DevflowError("TARGET_NOT_FOUND", "no code or requirement units selected", ExitCode.NOT_FOUND)
-            model = self.scanner.analyze(snapshot, tuple(AnalysisScope(symbol, symbol.symbol_id) for symbol in selected))
-            manifest = replace(manifest, selected_ids=tuple(s.symbol_id for s in selected), selected_segment_ids=tuple(selected_segments), execution_mode=request.execution_mode,
+            if manifest.intent == "implementation" and not entries:
+                raise DevflowError("INVALID_ARGUMENT", "implementation intent requires at least one --entry", ExitCode.ARGUMENT)
+            if not entries and requirements is None:
+                raise DevflowError("TARGET_NOT_FOUND", "no entry or requirement unit selected", ExitCode.NOT_FOUND)
+            manifest = replace(manifest, selected_ids=entries, selected_segment_ids=tuple(selected_segments), execution_mode=request.execution_mode,
                                execution_approval=request.execution_approval, expected_baseline_digest=digest(self.committer.baseline(context)), state=RunState.PREPARED)
             handoff_root = self.repository.artifact_path(context, request.run_id, "handoff")
-            package = self.handoff.prepare(manifest, model, requirements, source_commit=snapshot.git_commit, handoff_root=str(handoff_root))
-            for name, value in (("flow-model.json", model), ("task-package.json", package), ("workspace-guard.json", self._workspace_guard(context))):
+            package = self.handoff.prepare(manifest, entries, requirements, source_fingerprint=snapshot.fingerprint,
+                                           source_commit=snapshot.git_commit, handoff_root=str(handoff_root))
+            for name, value in (("task-package.json", package), ("workspace-guard.json", self._workspace_guard(context))):
                 manifest = self.repository.record(context, manifest, name, value)
             self.repository.save(context, manifest)
             return self._result(context, manifest, "task-package.json", tasks=len(package.tasks), package_hash=digest(package),
                                 execution_mode=manifest.execution_mode, handoff_state="tasks_prepared", host_capability="unknown",
-                                next_action="Execute the frozen task package using the current session's native tools, then collect.",
-                                execution_evidence="not_started", critical_gaps=sum(g.critical for s in model.scopes for g in s.gaps))
+                                next_action="Execute the prepared task package with the current session's native tools, then collect.",
+                                execution_evidence="not_started", entries=list(entries))
 
     def collect(self, request):
         context = request.project
@@ -199,7 +195,7 @@ class SequenceWorkflow:
             except (OSError, ValueError, UnicodeError) as exc:
                 raise DevflowError("GATE_FAILED", "host results are not readable UTF-8 JSON", ExitCode.GATE_FAILED) from exc
             submission = from_dict(HostSubmission, value)
-            self._recheck(context, manifest)
+            snapshot, _ = self._recheck(context, manifest)
             if manifest.state == RunState.COLLECTED:
                 previous = self.repository.read_artifact(context, request.run_id, "host-submission.json", HostSubmission)
                 if digest(previous) != digest(submission):
@@ -217,21 +213,23 @@ class SequenceWorkflow:
                 self.repository.write_artifact(context, request.run_id, "attempt-history-conflict-" + digest(submission)[:24] + ".json", submission)
                 raise
             try:
-                annotations = self.handoff.validate(package, submission)
+                annotations, scopes = self.handoff.validate(package, submission)
             except DevflowError:
                 self.repository.write_artifact(context, request.run_id, "rejected-" + digest(submission)[:24] + ".json", submission)
                 raise
             execution = self.handoff.execution_report(package, submission)
-            report = self.mapper.evaluate((package.requirements, annotations.requirements), annotations.links, package.facts,
+            model = FlowModel(tuple(scopes), package.source_fingerprint)
+            evidence = resolve_evidence(model, snapshot)
+            report = self.mapper.evaluate((package.requirements, annotations.requirements), annotations.links, model,
                                           manifest.intent, annotations.excluded_segments, annotations.proposed_steps, annotations.proposed_controls,
                                           selected_segment_ids=manifest.selected_segment_ids)
-            bundle = self.renderer.build(package.facts, annotations, manifest.intent, report)
-            reports = (self.validator.validate_model(package.facts), report.validation,
-                       self.validator.validate_bundle(bundle, package.facts, annotations, manifest.intent, self.renderer))
+            bundle = self.renderer.build(model, annotations, manifest.intent, report)
+            reports = (self.validator.validate_model(model), evidence, report.validation,
+                       self.validator.validate_bundle(bundle, model, annotations, manifest.intent, self.renderer))
             validation = ValidationReport(tuple(r for report in reports for r in report.rules), tuple(g for report in reports for g in report.gaps))
             render = self.renderer.render(bundle, "mmdc", self.repository.run_path(context, request.run_id) / "tmp" / "render")
-            for name, value in (("host-submission.json", submission), ("host-execution-report.json", execution), ("annotations.json", annotations), ("document-bundle.json", bundle),
-                                ("validation.json", validation), ("render-report.json", render)):
+            for name, value in (("host-submission.json", submission), ("flow-model.json", model), ("host-execution-report.json", execution), ("annotations.json", annotations),
+                                ("document-bundle.json", bundle), ("validation.json", validation), ("render-report.json", render)):
                 manifest = self.repository.record(context, manifest, name, value)
             self.repository.save(context, manifest)
             if not validation.passed or render.status == "failed":
@@ -250,16 +248,17 @@ class SequenceWorkflow:
         manifest = self._load(context, request.run_id)
         if request.stage == "entries":
             self._recheck(context, manifest)
-            catalog = self.repository.read_artifact(context, request.run_id, "discovery.json", DiscoveryCatalog)
-            return self._result(context, manifest, catalog=catalog, read_only=True)
+            return self._result(context, manifest, entries=list(manifest.selected_ids), segments=list(manifest.selected_segment_ids),
+                                source_fingerprint=manifest.source_fingerprint, read_only=True)
         if manifest.state == RunState.PREPARED:
-            model = self.repository.read_artifact(context, request.run_id, "flow-model.json", FlowModel)
-            return self._result(context, manifest, report=self.validator.validate_model(model), read_only=True)
-        if manifest.state in {RunState.COLLECTED, RunState.VERIFIED, RunState.ACCEPTED}:
             package = self.repository.read_artifact(context, request.run_id, "task-package.json", TaskPackage)
+            report = ValidationReport((RuleResult("host.tasks_prepared", bool(package.tasks), "prepared task package awaits native host execution"),))
+            return self._result(context, manifest, report=report, tasks=len(package.tasks), read_only=True)
+        if manifest.state in {RunState.COLLECTED, RunState.VERIFIED, RunState.ACCEPTED}:
+            model = self.repository.read_artifact(context, request.run_id, "flow-model.json", FlowModel)
             annotations = self.repository.read_artifact(context, request.run_id, "annotations.json", SemanticAnnotations)
             bundle = self.repository.read_artifact(context, request.run_id, "document-bundle.json", DocumentBundle)
-            report = self.validator.validate_bundle(bundle, package.facts, annotations, manifest.intent, self.renderer)
+            report = self.validator.validate_bundle(bundle, model, annotations, manifest.intent, self.renderer)
             if not report.passed:
                 raise DevflowError("GATE_FAILED", "read-only document validation failed", ExitCode.GATE_FAILED, details_path=self._path(context, request.run_id))
             return self._result(context, manifest, report=report, read_only=True)
@@ -272,19 +271,20 @@ class SequenceWorkflow:
             model = self.repository.read_artifact(context, request.run_id, "flow-model.json", FlowModel)
             annotations = self.repository.read_artifact(context, request.run_id, "annotations.json", SemanticAnnotations)
             bundle = self.repository.read_artifact(context, request.run_id, "document-bundle.json", DocumentBundle)
-            rebuilt = self.scanner.analyze(snapshot, tuple(scope.scope for scope in model.scopes))
-            report = self.mapper.evaluate((requirements, annotations.requirements), annotations.links, rebuilt, manifest.intent,
+            evidence = resolve_evidence(model, snapshot)
+            report = self.mapper.evaluate((requirements, annotations.requirements), annotations.links, model, manifest.intent,
                                           annotations.excluded_segments, annotations.proposed_steps, annotations.proposed_controls,
                                           selected_segment_ids=manifest.selected_segment_ids)
-            rebuilt_bundle = self.renderer.build(rebuilt, annotations, manifest.intent, report)
-            validation = self.validator.validate_model(rebuilt)
-            document_validation = self.validator.validate_bundle(rebuilt_bundle, rebuilt, annotations, manifest.intent, self.renderer)
-            reproducible = digest(model) == digest(rebuilt) and digest(bundle) == digest(rebuilt_bundle)
+            rebuilt_bundle = self.renderer.build(model, annotations, manifest.intent, report)
+            validation = self.validator.validate_model(model)
+            document_validation = self.validator.validate_bundle(rebuilt_bundle, model, annotations, manifest.intent, self.renderer)
+            reproducible = evidence.passed and digest(bundle) == digest(rebuilt_bundle)
             render = self.renderer.render(rebuilt_bundle, "mmdc", self.repository.run_path(context, request.run_id) / "tmp" / "verify-render")
             if not reproducible or not validation.passed or not document_validation.passed or not report.validation.passed or render.status == "failed":
-                raise DevflowError("GATE_FAILED", "independent reconstruction or verification gate failed", ExitCode.GATE_FAILED)
-            record = VerificationRecord(digest(rebuilt), digest(rebuilt_bundle), digest(annotations), digest((validation, document_validation, report.validation)),
-                                        True, digest((rebuilt, rebuilt_bundle, annotations)), render)
+                raise DevflowError("GATE_FAILED", "evidence resolution or verification gate failed", ExitCode.GATE_FAILED)
+            record = VerificationRecord(digest(model), digest(rebuilt_bundle), digest(annotations),
+                                        digest((validation, evidence, document_validation, report.validation)),
+                                        True, digest((model, rebuilt_bundle, annotations)), render)
             manifest = self.repository.record(context, manifest, "verification.json", record)
             manifest = replace(manifest, state=RunState.VERIFIED)
             self.repository.save(context, manifest)
@@ -327,7 +327,16 @@ class SequenceWorkflow:
             manifest = replace(manifest, state=RunState.ACCEPTED)
             self.repository.save(context, manifest)
             self.committer.cleanup(context, self.repository.read_artifact(context, request.run_id, "commit_journal.json", CommitJournal))
-            return self._result(context, manifest, revision=baseline.revision, assets=str(context.assets), verified_digest=baseline.verified_digest)
+            report = delivery_report(
+                original_delivery_type=manifest.delivery_type, delivery_type=manifest.delivery_type,
+                delivered_delivery_type=manifest.delivery_type,
+                local_status={"structure": STATUS_PASSED, "render": verification.render.status,
+                              "geometry": STATUS_NOT_RUN},
+                online_structure=STATUS_NOT_RUN, online_geometry=STATUS_NOT_RUN,
+                blockers=("真实线上证据尚未提供",))
+            result = self._result(context, manifest, revision=baseline.revision, assets=str(context.assets), verified_digest=baseline.verified_digest)
+            result.data.update({"online_accepted": False, "original_goal_complete": False, "delivery_report": to_dict(report)})
+            return result
 
     def publish(self, request):
         context = request.project

@@ -23,6 +23,7 @@ class TreeFacts(Facts):
 
     def analyze(self):
         self.participant(self.entry.caller, "caller")
+        self.register_trigger_participants()
         candidates = [d for d in self.declarations if d[2] == self.entry.handler]
         if len(candidates) != 1:
             proof = self.source(self.entry.file, self.root, self.entry.file)
@@ -267,7 +268,7 @@ class TreeFacts(Facts):
         action = self.add("persistence_actions", adapter, proof, context, "entry", controls,
             {"resource_type": "relational_table", "resource_name": resource, "operation": operation,
              "commit": "not established by repository return"}, refs)
-        self.participant(resource, "storage")
+        self.participant(resource, "storage", [proof, *refs])
         self.step("persistence", action, controls)
         if operation != "read":
             self.outcome("write_attempt", proof, context, "entry", controls, refs=[action["fact_id"]])

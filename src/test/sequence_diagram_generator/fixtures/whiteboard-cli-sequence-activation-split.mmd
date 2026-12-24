@@ -1,0 +1,21 @@
+sequenceDiagram
+autonumber
+actor A as Caller
+participant M as Middle
+participant C as Service
+activate A
+A->>M: Re<br/>quest
+activate M
+M->>C: Prepare
+activate C
+C-->>M: Ready
+deactivate C
+deactivate M
+A->>C: Across
+activate C
+activate M
+C-->>M: Result
+deactivate C
+M-->>A: Re<br/>sponse
+deactivate M
+deactivate A

@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant A as 调用方
+    participant B as 服务方
+    activate A
+    A->>B: 请求
+    activate B
+    B->>A: 回执
+    activate B
+    B->>B: 内部校验
+    B-->>A: 中间结果
+    deactivate B
+    B->>A: 最终结果
+    deactivate B
+    deactivate A

@@ -1,0 +1,10 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant O as 服务
+    activate U
+    U->>O: 提交<br/>请求
+    activate O
+    O-->>U: 完成<br/>返回
+    deactivate O
+    deactivate U

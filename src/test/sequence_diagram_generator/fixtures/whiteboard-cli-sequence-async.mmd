@@ -1,0 +1,14 @@
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant O as 服务
+    participant Q as 队列
+    activate U
+    U->>O: 提交
+    activate O
+    O-)Q: 投递
+    activate Q
+    deactivate Q
+    O-->>U: 已受理
+    deactivate O
+    deactivate U

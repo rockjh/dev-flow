@@ -6,8 +6,9 @@
   "scope_fingerprint": "",
   "verified_digest": "",
   "generated_assets": [],
+  "source_commit": "",
   "skill": "sequence-diagram-generator",
-  "skill_version": "3.1.0",
+  "skill_version": "5.9.0",
   "artifact_root": "docs/sequence-diagram",
   "generated_root": "docs/sequence-diagram"
 }

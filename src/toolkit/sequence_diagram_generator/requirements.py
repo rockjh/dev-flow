@@ -8,7 +8,7 @@ class RequirementMapper:
         snapshot, items = requirements if requirements else (None, ())
         available = {s.segment_id for s in snapshot.segments} if snapshot else set()
         candidates = available if selected_segment_ids is None else set(selected_segment_ids)
-        evidence = {e.evidence_id for s in model.scopes for e in s.evidence}
+        evidence = {e.evidence_id for s in model.scopes for e in s.evidence if e.origin == "code"}
         targets = {s.step_id for scope in model.scopes for s in scope.steps}
         targets.update(c.control_id for scope in model.scopes for c in scope.controls)
         targets.update(e for scope in model.scopes for c in scope.controls for e in c.exit_ids)

@@ -8,7 +8,7 @@ import tempfile
 from ..core.artifacts import require_version_file, write_json, write_version_file
 from ..core.errors import DevflowError, ExitCode
 from ..core.redaction import redact
-from .models import AcceptedBaseline, CommitFile, CommitJournal, CommitPlan, GeneratedAsset
+from .models import AcceptedBaseline, CommitFile, CommitJournal, CommitPlan, GeneratedAsset, TaskPackage
 from .repository import bytes_digest, confined, digest, from_dict, to_dict
 
 VERSION_NAME = "sequence-diagram-generator-version.json"
@@ -80,8 +80,17 @@ class ArtifactCommitter:
                 if self._file_hash(target) != asset.digest:
                     raise DevflowError("GATE_FAILED", f"old generated asset changed: {asset.path}", ExitCode.GATE_FAILED)
                 files.append(CommitFile(asset.path, asset.digest, "", "", asset.scene))
-        next_baseline = AcceptedBaseline(baseline.revision + 1, manifest.run_id, manifest.source_fingerprint, manifest.requirement_hash,
-            digest(manifest.selected_ids), verification.verified_digest, tuple(GeneratedAsset(item.path, item.new_digest, item.scene) for item in files if item.new_digest))
+        package = self.repository.read_artifact(context, manifest.run_id, "task-package.json", TaskPackage)
+        next_baseline = AcceptedBaseline(
+            baseline.revision + 1,
+            manifest.run_id,
+            manifest.source_fingerprint,
+            manifest.requirement_hash,
+            digest(manifest.selected_ids),
+            verification.verified_digest,
+            tuple(GeneratedAsset(item.path, item.new_digest, item.scene) for item in files if item.new_digest),
+            source_commit=package.source_commit,
+        )
         return CommitPlan(manifest.run_id, str(context.project), digest(baseline), tuple(files), baseline, next_baseline)
 
     def _save_journal(self, context, journal):

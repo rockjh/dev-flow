@@ -1,0 +1,457 @@
+version: 1
+services:
+  task_service:
+    layout: business
+    service_name: task_service
+    modules:
+      tasks:
+        name: 任务管理
+        business_schema: 4
+        input_digest: 9c070e0370cef79b85efc32505f10a7eac0bc44b5ec197450256eae6efb57075
+        endpoints:
+          LISTTASKS_GET_TASKS:
+            method: GET
+            path: /tasks
+            digest: 4d850838ca716ba28a30d31879d2a9a1f58b0912468380a64d31bc42ed1ada49
+            protocol:
+              file: qa/openapi/task_service/openapi.json
+              sha256: e504f65d536bb97294df308502a2f9c71b194219688a32fd55cca00244892523
+              pointer: /paths/~1tasks/get
+              method: GET
+              path: /tasks
+              endpoint_id: LISTTASKS_GET_TASKS
+              obligation_ids:
+              - QUERY:GET /tasks:query.page:minimum
+              - QUERY:GET /tasks:query.pageSize:maximum
+              - QUERY:GET /tasks:query.pageSize:minimum
+              - QUERY:GET /tasks:query.sort:enum
+              - QUERY:GET /tasks:query.status:enum
+              - VALIDATION:GET /tasks:header.X-Tenant-Id:minLength
+              - VALIDATION:GET /tasks:header.X-Tenant-Id:required
+          CREATETASK_POST_TASKS:
+            method: POST
+            path: /tasks
+            digest: a1e512c809b38f81d07f55db143a0c7988586e9a3063ca53ce8e954d0f9c428b
+            protocol:
+              file: qa/openapi/task_service/openapi.json
+              sha256: e504f65d536bb97294df308502a2f9c71b194219688a32fd55cca00244892523
+              pointer: /paths/~1tasks/post
+              method: POST
+              path: /tasks
+              endpoint_id: CREATETASK_POST_TASKS
+              obligation_ids:
+              - VALIDATION:POST /tasks:Content-Type:content-type
+              - VALIDATION:POST /tasks:body.payload:missing
+              - VALIDATION:POST /tasks:body.taskType:enum
+              - VALIDATION:POST /tasks:body.taskType:missing
+              - VALIDATION:POST /tasks:header.Idempotency-Key:maxLength
+              - VALIDATION:POST /tasks:header.Idempotency-Key:minLength
+              - VALIDATION:POST /tasks:header.Idempotency-Key:required
+              - VALIDATION:POST /tasks:header.X-Tenant-Id:minLength
+              - VALIDATION:POST /tasks:header.X-Tenant-Id:required
+          GETTASK_GET_TASKS_TASKID:
+            method: GET
+            path: /tasks/{taskId}
+            digest: 283cec9446e8d65891a7cd710aab390c8c8c8279ce3a1388bfdda05b2ef4eb7b
+            protocol:
+              file: qa/openapi/task_service/openapi.json
+              sha256: e504f65d536bb97294df308502a2f9c71b194219688a32fd55cca00244892523
+              pointer: /paths/~1tasks~1{taskId}/get
+              method: GET
+              path: /tasks/{taskId}
+              endpoint_id: GETTASK_GET_TASKS_TASKID
+              obligation_ids:
+              - VALIDATION:GET /tasks/{taskId}:header.X-Tenant-Id:minLength
+              - VALIDATION:GET /tasks/{taskId}:header.X-Tenant-Id:required
+              - VALIDATION:GET /tasks/{taskId}:path.taskId:format
+          CANCELTASK_POST_TASKS_TASKID_CANCEL:
+            method: POST
+            path: /tasks/{taskId}/cancel
+            digest: 681f226dcc27d3666874c428e7d886f6cc666a2644a8e08dcdd9b0d34462155a
+            protocol:
+              file: qa/openapi/task_service/openapi.json
+              sha256: e504f65d536bb97294df308502a2f9c71b194219688a32fd55cca00244892523
+              pointer: /paths/~1tasks~1{taskId}~1cancel/post
+              method: POST
+              path: /tasks/{taskId}/cancel
+              endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+              obligation_ids:
+              - VALIDATION:POST /tasks/{taskId}/cancel:header.X-Tenant-Id:minLength
+              - VALIDATION:POST /tasks/{taskId}/cancel:header.X-Tenant-Id:required
+              - VALIDATION:POST /tasks/{taskId}/cancel:path.taskId:format
+        ownership: legacy_tag
+        evidence:
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 4
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 6
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 16
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 25
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 27
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 35
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 43
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 45
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 54
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 62
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 64
+        - file: src/test/python_api_test_generator/example/task_management/design.md
+          line: 74
+        ownership_fingerprint: null
+        rules:
+          TASK_CREATE_ACCEPTED:
+            endpoint_id: CREATETASK_POST_TASKS
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 6
+            digest: 0fc7e785b405ac05dd8575e90bc286c6a267f71b4f16823bda8af2f208177913
+            scenario: success
+          TASK_CREATE_CONFLICT:
+            endpoint_id: CREATETASK_POST_TASKS
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 16
+            digest: 71017949f40bf6246871e65d0d3d1144633fd3d017d3f9f255b75b406c546c93
+            scenario: business_error
+          TASK_LIST_PAGE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 27
+            digest: 09ddcd43d0033c4d4f2b42b3981bbea32de12f7319596c61eec1b8eb58e87f2e
+            scenario: query
+          TASK_LIST_EMPTY:
+            endpoint_id: LISTTASKS_GET_TASKS
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 35
+            digest: fb09044177c7ad0ebf6924e8a79d1411bd2fe01ebf3ec2d72ede1b6e8d88b00b
+            scenario: query
+          TASK_GET_OWNED:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 45
+            digest: 379898ef2672bedcaf103ead1e04ca9a83e5abb3daca2aa6ffcfcc2972658ab7
+            scenario: success
+          TASK_GET_MISSING:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 54
+            digest: 78d4fa121177a5b32c8fcd3798cd3b1469626b72172a687e242185de92324ce3
+            scenario: business_error
+          TASK_CANCEL_QUEUED:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 64
+            digest: b52cdc5902edcc0cca7f8eb0cf9d94fdae458ac0fdb87689610be2f59264c685
+            scenario: success
+          TASK_CANCEL_RUNNING:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            file: src/test/python_api_test_generator/example/task_management/design.md
+            line: 74
+            digest: 458e53c85ccc7e37f2bfbab8c5ef7d21a3470eda0bb07e0c21e4db76ec40a1c7
+            scenario: business_error
+        cases:
+          LISTTASKS_GET_TASKS_MISSING_X_TENANT_ID:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:GET /tasks:header.X-Tenant-Id:required
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_缺少必填_header_x_tenant_id.py
+            function: test_list_tasks失败_缺少必填_header_x_tenant_id
+          LISTTASKS_GET_TASKS_INVALID_MINLENGTH_X_TENANT_ID:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:GET /tasks:header.X-Tenant-Id:minLength
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_x_tenant_id_短于最小长度.py
+            function: test_list_tasks失败_参数_x_tenant_id_短于最小长度
+          LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.page:minimum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_page_小于最小值.py
+            function: test_list_tasks失败_参数_page_小于最小值
+          LISTTASKS_GET_TASKS_BOUNDARY_PAGE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.page:minimum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks_分页参数_page_取边界值_0.py
+            function: test_list_tasks_分页参数_page_取边界值_0
+          LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGESIZE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.pageSize:minimum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_pagesize_小于最小值.py
+            function: test_list_tasks失败_参数_pagesize_小于最小值
+          LISTTASKS_GET_TASKS_INVALID_MAXIMUM_PAGESIZE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.pageSize:maximum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_pagesize_大于最大值.py
+            function: test_list_tasks失败_参数_pagesize_大于最大值
+          LISTTASKS_GET_TASKS_BOUNDARY_PAGESIZE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.pageSize:minimum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks_分页参数_pagesize_取边界值_0.py
+            function: test_list_tasks_分页参数_pagesize_取边界值_0
+          LISTTASKS_GET_TASKS_INVALID_STATUS:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.status:enum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_status_使用非法枚举值.py
+            function: test_list_tasks失败_参数_status_使用非法枚举值
+          LISTTASKS_GET_TASKS_INVALID_SORT:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - QUERY:GET /tasks:query.sort:enum
+            assertion_digest: 96833217464d4fbdb8d81d522c37bc47a48475a81b5d57eb397969ff554ba8a8
+            file: api/task_service/tasks/test_list_tasks失败_参数_sort_使用非法枚举值.py
+            function: test_list_tasks失败_参数_sort_使用非法枚举值
+          CREATETASK_POST_TASKS_MISSING_X_TENANT_ID:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:header.X-Tenant-Id:required
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_INVALID_MINLENGTH_X_TENANT_ID:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:header.X-Tenant-Id:minLength
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_MISSING_IDEMPOTENCY_KEY:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:header.Idempotency-Key:required
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_INVALID_MINLENGTH_IDEMPOTENCY_KEY:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:header.Idempotency-Key:minLength
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_INVALID_MAXLENGTH_IDEMPOTENCY_KEY:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:header.Idempotency-Key:maxLength
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_MISSING_BODY_TASKTYPE:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:body.taskType:missing
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_MISSING_BODY_PAYLOAD:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:body.payload:missing
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_INVALID_BODY_ENUM_TASKTYPE:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:body.taskType:enum
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          CREATETASK_POST_TASKS_INVALID_CONTENT_TYPE:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks:Content-Type:content-type
+          GETTASK_GET_TASKS_TASKID_MISSING_X_TENANT_ID:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:GET /tasks/{taskId}:header.X-Tenant-Id:required
+            assertion_digest: a374d0efb0d336e981ccb09da5556ef58e15a0a53c4d2e90f3a86a68cc851a78
+            file: api/task_service/tasks/test_get_a_task失败_缺少必填_header_x_tenant_id.py
+            function: test_get_a_task失败_缺少必填_header_x_tenant_id
+          GETTASK_GET_TASKS_TASKID_INVALID_MINLENGTH_X_TENANT_ID:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:GET /tasks/{taskId}:header.X-Tenant-Id:minLength
+            assertion_digest: a374d0efb0d336e981ccb09da5556ef58e15a0a53c4d2e90f3a86a68cc851a78
+            file: api/task_service/tasks/test_get_a_task失败_参数_x_tenant_id_短于最小长度.py
+            function: test_get_a_task失败_参数_x_tenant_id_短于最小长度
+          GETTASK_GET_TASKS_TASKID_INVALID_FORMAT_TASKID:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:GET /tasks/{taskId}:path.taskId:format
+            assertion_digest: a374d0efb0d336e981ccb09da5556ef58e15a0a53c4d2e90f3a86a68cc851a78
+            file: api/task_service/tasks/test_get_a_task失败_参数_taskid_格式非法.py
+            function: test_get_a_task失败_参数_taskid_格式非法
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_MISSING_X_TENANT_ID:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks/{taskId}/cancel:header.X-Tenant-Id:required
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_MINLENGTH_X_TENANT_ID:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks/{taskId}/cancel:header.X-Tenant-Id:minLength
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_FORMAT_TASKID:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            rules: []
+            scenario: validation
+            obligations:
+            - VALIDATION:POST /tasks/{taskId}/cancel:path.taskId:format
+          CREATETASK_POST_TASKS_TASK_CREATE_ACCEPTED:
+            endpoint_id: CREATETASK_POST_TASKS
+            rules:
+            - TASK_CREATE_ACCEPTED
+            scenario: success
+          LISTTASKS_GET_TASKS_TASK_LIST_PAGE:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules:
+            - TASK_LIST_PAGE
+            scenario: query
+            assertion_digest: 06dd0545fe1c5f502670bdc749d9da76f9b941d46e415bdd435a95d03689e89c
+            file: api/task_service/tasks/test_list_tasks成功_设计规则_task_list_page.py
+            function: test_list_tasks成功_设计规则_task_list_page
+          LISTTASKS_GET_TASKS_TASK_LIST_EMPTY:
+            endpoint_id: LISTTASKS_GET_TASKS
+            rules:
+            - TASK_LIST_EMPTY
+            scenario: query
+            assertion_digest: 8d8464eaa01921c0037bf8a602262811821aea1b7170bb5892246dd27f59be17
+            file: api/task_service/tasks/test_list_tasks成功_设计规则_task_list_empty.py
+            function: test_list_tasks成功_设计规则_task_list_empty
+          GETTASK_GET_TASKS_TASKID_TASK_GET_OWNED:
+            endpoint_id: GETTASK_GET_TASKS_TASKID
+            rules:
+            - TASK_GET_OWNED
+            scenario: success
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_TASK_CANCEL_QUEUED:
+            endpoint_id: CANCELTASK_POST_TASKS_TASKID_CANCEL
+            rules:
+            - TASK_CANCEL_QUEUED
+            scenario: success
+        pending_cases:
+          CREATETASK_POST_TASKS_MISSING_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组 write_scenarios
+            中提供审核后的写入场景
+          CREATETASK_POST_TASKS_INVALID_MINLENGTH_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_MISSING_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_INVALID_MINLENGTH_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_INVALID_MAXLENGTH_IDEMPOTENCY_KEY: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_MISSING_BODY_TASKTYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_MISSING_BODY_PAYLOAD: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_INVALID_BODY_ENUM_TASKTYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_INVALID_CONTENT_TYPE: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_MISSING_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_MINLENGTH_X_TENANT_ID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_INVALID_FORMAT_TASKID: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          CREATETASK_POST_TASKS_TASK_CREATE_ACCEPTED: 需审核写入影响、资源归属、清理与最终验证；请在业务分组
+            write_scenarios 中提供审核后的写入场景
+          GETTASK_GET_TASKS_TASKID_TASK_GET_OWNED: OpenAPI request examples still
+            contain review placeholders
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_TASK_CANCEL_QUEUED: OpenAPI request
+            examples still contain review placeholders
+        excluded_cases:
+          CREATETASK_POST_TASKS_TASK_CREATE_CONFLICT: 场景业务结果层：business_error 分支由场景测试覆盖，不在
+            API 契约包生成单接口用例
+          GETTASK_GET_TASKS_TASKID_TASK_GET_MISSING: 场景业务结果层：business_error 分支由场景测试覆盖，不在
+            API 契约包生成单接口用例
+          CANCELTASK_POST_TASKS_TASKID_CANCEL_TASK_CANCEL_RUNNING: 场景业务结果层：business_error
+            分支由场景测试覆盖，不在 API 契约包生成单接口用例
+        runnable_cases:
+        - LISTTASKS_GET_TASKS_MISSING_X_TENANT_ID
+        - LISTTASKS_GET_TASKS_INVALID_MINLENGTH_X_TENANT_ID
+        - LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGE
+        - LISTTASKS_GET_TASKS_BOUNDARY_PAGE
+        - LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGESIZE
+        - LISTTASKS_GET_TASKS_INVALID_MAXIMUM_PAGESIZE
+        - LISTTASKS_GET_TASKS_BOUNDARY_PAGESIZE
+        - LISTTASKS_GET_TASKS_INVALID_STATUS
+        - LISTTASKS_GET_TASKS_INVALID_SORT
+        - GETTASK_GET_TASKS_TASKID_MISSING_X_TENANT_ID
+        - GETTASK_GET_TASKS_TASKID_INVALID_MINLENGTH_X_TENANT_ID
+        - GETTASK_GET_TASKS_TASKID_INVALID_FORMAT_TASKID
+        - LISTTASKS_GET_TASKS_TASK_LIST_PAGE
+        - LISTTASKS_GET_TASKS_TASK_LIST_EMPTY
+        files:
+          api/task_service/tasks/data.json: fbae3f7f63d9cecf8002e449ad34eab3f1a6a21f33dfd71b3e325d491f4c8b4c
+          api/task_service/tasks/tasks.md: b130c48c864bbf701e24effe5fde883c680b5717bc117d9d8086652c2d38741f
+          api/task_service/tasks/test_get_a_task失败_参数_taskid_格式非法.py: bf36b1f635772aec8f9643e0bcc9546034cdb47ba7b4580abffe42b00483265d
+          api/task_service/tasks/test_get_a_task失败_参数_x_tenant_id_短于最小长度.py: 7826dd3d57e67439f61048339de1671ab6401026fdf65b73df1669a90e82fb4a
+          api/task_service/tasks/test_get_a_task失败_缺少必填_header_x_tenant_id.py: 315daa269f71cba093af246136d5d5cf7dd58552c2ee5c92b484604fac053109
+          api/task_service/tasks/test_list_tasks_分页参数_page_取边界值_0.py: c56250c5aab6117d49644787e986b49a48524048e8545b550099c7ead97adadc
+          api/task_service/tasks/test_list_tasks_分页参数_pagesize_取边界值_0.py: 27a95212c568a790fffad1ca90e736ffadb7fd409f474b69c38f465215ae8322
+          api/task_service/tasks/test_list_tasks失败_参数_page_小于最小值.py: d48bef2af942a6cadec0d4062fd4750b31acb6b27fa988aff30a24623a87cafa
+          api/task_service/tasks/test_list_tasks失败_参数_pagesize_大于最大值.py: dd4058140e6515771b9f257b02c9c0ec97ee6a38f6a25282e0fb9afa55a25bea
+          api/task_service/tasks/test_list_tasks失败_参数_pagesize_小于最小值.py: 11069711b3699e7bf874e342280209746db75b614750063a3f13ba87a7f7b7ba
+          api/task_service/tasks/test_list_tasks失败_参数_sort_使用非法枚举值.py: 7da2210d7830b05d5fefd8f9d940e03d9de522b1eb7b3d2858384be2c0e07da3
+          api/task_service/tasks/test_list_tasks失败_参数_status_使用非法枚举值.py: 2eb7c0885762fe6a1f5cc0d5ee93a6ff3e85b7e68d5dd94e29d5b1add470a6f3
+          api/task_service/tasks/test_list_tasks失败_参数_x_tenant_id_短于最小长度.py: 0217919eed04c24c5e32cde51ee639fb47ee36e1b2ba1cc955f3a5b6a88abf0e
+          api/task_service/tasks/test_list_tasks失败_缺少必填_header_x_tenant_id.py: 486bc4c73a93a5a086d313524f6ef3951fe3a0e88955b7bbce908a4e5a88ce1c
+          api/task_service/tasks/test_list_tasks成功_设计规则_task_list_empty.py: b9b2dbf1c7aaac02ca3b0e79f9ee94c21f110601a1b1f32d1a18b10f46837a27
+          api/task_service/tasks/test_list_tasks成功_设计规则_task_list_page.py: a5f1248900d8b010f6ce15dbfb43e8a09ef917a6c55400c8173e65d9e1a6a997
+    source:
+      commit: 5cd7479c9c5b19210518dc2bfd847af77855767a
+      source_digest: 3d15097ab971e30ead11460703aaa778f699592f70581eae4cabd649a8f32502
+    shared_files: {}
+    roles: {}
+    business_schema: 4
+    write_scenarios: []
+    excluded: {}
+layout: business
+business_schema: 4

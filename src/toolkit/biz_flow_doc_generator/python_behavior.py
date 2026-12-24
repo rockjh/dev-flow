@@ -40,6 +40,7 @@ class PythonFacts(Facts):
         else:
             key, node = matches[0]
             self.participant(self.entry.caller, "caller")
+            self.register_trigger_participants()
             self.expand(key, node, stable_id("K", self.entry.entry_id, key), "entry", [])
         return self.finish()
 
@@ -366,7 +367,7 @@ class PythonFacts(Facts):
             action = self.add("persistence_actions", "literal_api", proof, context, phase, controls,
                 {"resource_type": resource_type, "resource_name": resource, "operation": operation,
                  "commit": "not established by API return"}, refs)
-            self.participant(resource, "storage")
+            self.participant(resource, "middleware" if resource_type == "kv_namespace" else "storage", [proof, *refs])
             self.step("persistence", action, controls)
             if operation != "read":
                 self.outcome("write_attempt", proof, context, phase, controls, refs=[action["fact_id"]])

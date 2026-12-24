@@ -123,7 +123,7 @@ def rebuild_verified(result, hints):
     """Replay source proofs in their original fact order, never trust a stored waiver."""
     if not hints:
         return collect_evidence(result)
-    with source_view(result.root, result.git.target) as (root, _):
+    with source_view(result.root, result.git.target, info=result.git) as (root, _):
         sources = {p: (root / p).read_text(encoding="utf-8") for p in result.files}
     facts = collect_evidence(result, sources=sources)
     accepted, seen = [], set()

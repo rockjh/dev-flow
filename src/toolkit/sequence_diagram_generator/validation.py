@@ -1,24 +1,59 @@
 """Pure evidence, control, ordering and document gates."""
+import re
+
 from . import SCHEMA_VERSION
 from .models import RuleResult, SequenceBlock, ValidationReport
 from .repository import digest
 from .control_flow import build_control_flow
-from ..core.sequence import validate_sequence
+from .delivery import mermaid_language_problems
+from ..core.sequence import text_layout_errors, validate_sequence
+
+ANCHOR = re.compile(r"line:(\d+)(?:-(\d+))?")
+
+
+def resolve_evidence(model, snapshot):
+    """Every cited anchor must resolve inside the frozen committed inventory."""
+    sources = {path: raw.decode("utf-8", "replace").splitlines() for path, raw in snapshot.contents}
+    rules = []
+    for scope in model.scopes:
+        for item in scope.evidence:
+            lines = sources.get(item.path)
+            match = ANCHOR.fullmatch(item.anchor or "")
+            start = int(match.group(1)) if match else 0
+            end = int(match.group(2) or match.group(1)) if match else 0
+            resolvable = (item.origin == "code" and bool(item.evidence_id.strip())
+                          and lines is not None and match is not None and bool(item.text.strip())
+                          and 1 <= start <= end <= len(lines))
+            rules.append(RuleResult("evidence.anchor", resolvable, f"{scope.scope.entry_id}: {item.evidence_id} @ {item.path} {item.anchor}"))
+    return ValidationReport(tuple(rules))
+
+
+def _code_evidence(scope):
+    return {item.evidence_id for item in scope.evidence if item.origin == "code" and item.evidence_id.strip()}
+
+
+def _fact_evidence(scope):
+    for step in scope.steps:
+        yield step.step_id, set(step.evidence_ids)
+    for control in scope.controls:
+        yield control.control_id, set(control.evidence_ids)
+        for exit_id in control.exit_ids:
+            yield exit_id, set(control.evidence_ids)
+    for operation in scope.external:
+        yield operation.operation_id, set(operation.evidence_ids)
 
 
 def target_evidence(scopes):
     """Bind a proof to the fact it supports, not merely its containing scope."""
     targets = {}
     for scope in scopes:
-        for item in (*scope.steps, *scope.controls, *scope.external):
-            identifier = getattr(item, "step_id", None) or getattr(item, "control_id", None) or item.operation_id
-            targets[identifier] = set(item.evidence_ids)
-        for control in scope.controls:
-            for exit_id in control.exit_ids:
-                targets[exit_id] = set(control.evidence_ids)
+        evidence = _code_evidence(scope)
+        for identifier, references in _fact_evidence(scope):
+            # 引用有缺口时整组无效，不把目标自报的 ID 当成已解析证据。
+            targets.setdefault(identifier, set()).update(references if references <= evidence else ())
         for symbol in scope.symbols:
             targets.setdefault(symbol.symbol_id, set()).update(
-                item.evidence_id for item in scope.evidence if item.symbol_id == symbol.symbol_id)
+                item.evidence_id for item in scope.evidence if item.symbol_id == symbol.symbol_id and item.evidence_id in evidence)
     return targets
 
 
@@ -33,6 +68,11 @@ class FlowValidator:
             controls = {item.control_id: item for item in scope.controls}
             contexts = {item.context_id for item in scope.contexts}
             rules.append(RuleResult("model.unique_ids", len(steps) == len(scope.steps) and len(evidence) == len(scope.evidence) and len(controls) == len(scope.controls) and len(contexts) == len(scope.contexts), scope.scope.entry_id))
+            code_evidence = _code_evidence(scope)
+            for target, references in _fact_evidence(scope):
+                missing = sorted(references - code_evidence)
+                rules.append(RuleResult("fact.evidence", bool(references) and not missing,
+                                        f"{scope.scope.entry_id}: {target} 证据：{', '.join(missing or sorted(references)) if references else '无证据'}"))
             observed_steps, observed_controls, observed_exits = [], [], []
             order = {(item.block_id, item.exit_id): item.item_ids for item in scope.ordering}
             exit_labels = {(item.block_id, item.exit_id): item.label for item in scope.ordering}
@@ -105,8 +145,8 @@ class FlowValidator:
         receipts = [(r.task_id, r.attempt) for r in submission.receipts]
         successful = [r.task_id for r in submission.receipts if r.status == "success"]
         return ValidationReport((RuleResult("host.identity", submission.run_id == package.run_id and submission.package_hash == digest(package), "bound package identity"),
-            RuleResult("host.package", package.protocol_version == SCHEMA_VERSION and package.model_hash == digest(package.facts)
-                       and package.requirement_hash == (digest(package.requirements) if package.requirements else ""), "frozen input hashes"),
+            RuleResult("host.package", package.protocol_version == SCHEMA_VERSION and package.scope_fingerprint == digest(package.tasks)
+                       and package.requirement_hash == (digest(package.requirements) if package.requirements else ""), "frozen task and input hashes"),
             RuleResult("host.results", len(results) == len(set(results)) and set(results) == expected, "complete unique results"),
             RuleResult("host.receipts", len(receipts) == len(set(receipts)) and all(task in expected for task, _ in receipts)
                        and len(successful) == len(set(successful)) and set(successful) == expected, "unique attempts and exactly one successful receipt per task")))
@@ -135,11 +175,17 @@ class FlowValidator:
                 elif line.startswith("and "):
                     valid = valid and bool(stack) and stack[-1] == "par"
             rules.append(RuleResult("document.mermaid_structure", valid and not stack, scene.filename))
-            rules.append(RuleResult("document.layout", '"wrap": true' in scene.mermaid and '"activationWidth": 14' in scene.mermaid, scene.filename))
+            rules.append(RuleResult("document.layout", all(value in scene.mermaid for value in (
+                '"wrap": false', '"useMaxWidth": false', '"actorMargin": 260', '"diagramMarginX": 120',
+                '"messageMargin": 80', '"noteMargin": 30', '"activationWidth": 14',
+                '"messageAlign": "left"', '"mirrorActors": false')), scene.filename))
+            rules.append(RuleResult("document.text_layout", not text_layout_errors(scene.mermaid), scene.filename))
+            language_problems = mermaid_language_problems(scene.mermaid)
+            rules.append(RuleResult("document.business_language", not language_problems,
+                                    "；".join(language_problems) or "可见文字使用业务语言；完整 HTTP 方法与路径保留"))
             rules.append(RuleResult("document.activations", not validate_sequence(scene.mermaid), scene.filename))
         return ValidationReport(tuple(rules))
 
-    def validate_sources(self, expected, actual, adapter, current_adapter, requirement_hash, requirements):
+    def validate_sources(self, expected, actual, requirement_hash, requirements):
         return ValidationReport((RuleResult("sources.fingerprint", expected == actual, "raw source fingerprint"),
-            RuleResult("sources.adapter", adapter == current_adapter, "adapter implementation and grammar versions"),
             RuleResult("sources.requirement", requirement_hash == (digest(requirements) if requirements else ""), "offline bound snapshot; no implicit network refresh")))

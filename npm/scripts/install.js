@@ -11,6 +11,10 @@ function pipxCommand() {
   return process.platform === "win32" ? "pipx.exe" : "pipx";
 }
 
+function componentControlsRequested(argv = process.argv, environment = process.env) {
+  return argv.includes("--component-controls") || environment.DEVFLOW_COMPONENT_CONTROLS === "1";
+}
+
 function resolveDevflow() {
   const configured = process.env.DEVFLOW_EXECUTABLE;
   if (configured) return configured;
@@ -25,7 +29,7 @@ function resolveDevflow() {
   return executable;
 }
 
-function install() {
+function install({ componentControls = false } = {}) {
   const dist = join(root, "dist");
   const wheel = existsSync(dist) ? readdirSync(dist).find((name) => name.endsWith(".whl")) : undefined;
   if (!wheel) throw new Error("devflow wheel is missing from npm/dist; run python scripts/release.py first");
@@ -39,6 +43,14 @@ function install() {
   if (extraIndex) args.push("--pip-args", `--extra-index-url ${extraIndex}`);
   const result = spawnSync(pipxCommand(), args, { stdio: "inherit" });
   if (result.error || result.status !== 0) throw result.error || new Error(`pipx install failed with exit code ${result.status}`);
+  if (componentControls) {
+    // 组件驱动是可选依赖：只有显式选择该安装入口才安装，不改变最小默认环境。
+    const dependencies = ["PyMySQL>=1.1", "redis>=5", "elasticsearch>=8", "kafka-python>=2.0"];
+    const injected = spawnSync(pipxCommand(), ["inject", "devflow", ...dependencies], { stdio: "inherit" });
+    if (injected.error || injected.status !== 0) {
+      throw injected.error || new Error(`pipx inject component controls failed with exit code ${injected.status}`);
+    }
+  }
 
   const skillHome = process.env.DEVFLOW_SKILL_HOME || join(homedir(), ".agents", "skills");
   const skillSource = join(root, "skills");
@@ -54,16 +66,14 @@ function install() {
   if (doctor.stderr) process.stderr.write(doctor.stderr);
   if (doctor.error || doctor.status !== 0) throw doctor.error || new Error(`devflow doctor failed with exit code ${doctor.status}`);
   const report = JSON.parse(doctor.stdout);
-  for (const language of ["python", "java", "javascript", "typescript", "go", "rust"]) {
-    if (!report.data?.checks?.[`sequence.${language}`]?.ok) {
-      throw new Error(`installed sequence parser failed its actual smoke parse: ${language}`);
-    }
+  if (report.data?.checks?.["tree-sitter"]?.ok === false) {
+    throw new Error("installed tree-sitter parser failed its actual smoke parse");
   }
 }
 
 if (require.main === module) {
   try {
-    install();
+    install({ componentControls: componentControlsRequested() });
   } catch (error) {
     console.error(error.message);
     console.error("修复 Python、pipx 或配置的仓库后，请运行 `npx dev-flow install`。");
@@ -71,4 +81,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { install, pipxCommand, resolveDevflow };
+module.exports = { install, pipxCommand, resolveDevflow, componentControlsRequested };

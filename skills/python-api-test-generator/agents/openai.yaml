@@ -1,0 +1,14 @@
+interface:
+  display_name: "python-api-test-generator"
+  short_description: "按 API 契约覆盖与场景业务结果覆盖设计、生成和维护 Python API 契约测试、场景业务结果测试与端到端测试"
+  default_prompt: >-
+    使用 $python-api-test-generator，阅读 SKILL.md，通过已安装的 devflow CLI 调用 devflow python-api，核对帮助和领域 schema。
+    从调用方目标出发，先理解调用方目标及能证明目标达成的可观察结果。API 契约覆盖依据冻结 OpenAPI，覆盖成功响应与协议声明的失败响应，断言协议声明的 HTTP 状态、响应媒体类型、响应体结构/字段、错误码/错误结构；协议未声明失败响应时不猜状态码，只记契约缺口或待确认。场景业务结果覆盖依据已验收业务设计，覆盖业务成功、业务规则拒绝、冲突、幂等/并发、依赖故障、补偿/回滚、异步终态，断言最终业务状态、同一资源回查、关联数据、消息或补偿结果。按 references/case-matrix.md 主动查证，API 契约层与场景业务结果层分别统计；business_error、safety、conflict 只记入 excluded_cases，不在 API 包生成。脚本和测试函数用 test_ 加中文动作、业务对象和可验证结果命名，保留稳定 case_id。协议或模板缺失时阅读已授权的固定来源，只询问查证后仍影响结论的问题。禁止把现状观察写成业务规范。
+    每个有测试的 API 业务包只在同级维护一份 data.json，按 case_id 和步骤 ID 组织静态入参（API 契约异常入参同样放 data.json）；脚本用 case_data() 读取，方法、调用次序、动态关联、断言和恢复留在 Python。写入类用例须审核写入影响、资源归属、清理与恢复，未审核的写方法用例保留 pending；API 写入契约用例同样安全准备、在 finally 中清理或还原并复查，恢复回查与业务回查分开，无法证明时只报缺口。需要直接观察或准备 MySQL、Redis、Elasticsearch、Kafka 或 SQLite 时先读 references/database-access.md，仅用 component_observe、component_prepare、component_cleanup，静态入参留在 data.json，连接和授权只写环境配置；不生成 controls.json。详见 references/qa-artifact-policy.md 和 references/fixture-policy.md。
+    按 references/version-management.md、references/integration-policy.md 和 references/offline-swagger.md 核对上游验收与冻结输入。本版只接受当前领域 schema 和当前格式；旧版项目、旧锁、旧数据或内联入参明确拒绝，不迁移不转换，由操作员归档旧生成物后按新规范重建。
+    按 references/incremental-generation.md 续做候选，按 references/parallel-generation.md 和 references/native-scenario-owners.md 核对所有权和真实回执，最多 10 个原生子代理（主 Agent 不计入），服从宿主槽位。
+    按 references/qa-artifact-policy.md 交付，生成、修改或验证时序图前读取本地 references/diagram-conventions.md，渲染后运行 scripts/verify-layout.mjs。
+    执行与副作用须另行授权，按 references/execution-config.md、references/execution-script-policy.md、references/execution-evidence.md 和 references/custom-task-policy.md 执行。证据、作用域或所有权含糊、不安全或校验失败时停止受影响的操作。
+    独立 E2E 模式使用 devflow python-api 的 e2e-init、e2e-discover、e2e-generate、e2e-check、e2e-source-status、e2e-run，资产在 qa/e2e/，版本锁统一为 qa/contracts/python-api-test-generator-version.json 的 e2e 段；先读 references/standalone-e2e/workflow.md，并按需读同目录的发现与控制、场景工件、原生场景所有者、执行配置、执行证据、数据库、夹具、集成、版本管理参考。qa 测试仓的 --suite e2e 场景包流程、自定义任务及其现有数据契约仍保留，不要与 API data.json 混用。
+    保留核心信封、退出码、模式、脱敏、所有权和工件契约。唯一版本文件为 qa/contracts/python-api-test-generator-version.json。按实际作用域返回权威脱敏路径。
+    Git 已提交快照门禁。业务仓只读，使用已冻结的提交，输出限于独立测试仓与 CLI 工件路径。成功后清理仅供过程使用的临时工件。

@@ -1,0 +1,16 @@
+sequenceDiagram
+    autonumber
+    participant A as 调用方
+    participant B as 服务方
+    activate A
+    activate B
+    A->>B: 请求一
+    deactivate B
+    activate B
+    B-->>A: 返回一
+    deactivate B
+    A->>B: 请求二
+    activate B
+    B-->>A: 返回二
+    deactivate B
+    deactivate A

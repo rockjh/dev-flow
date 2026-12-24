@@ -1,0 +1,2384 @@
+{
+  "branch": {
+    "source": "def flow(x):\n if x: return True\n return False\n",
+    "path": "app.py",
+    "entry": "app.flow",
+    "scope": {
+      "scope": {
+        "symbol": {
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "qualified_name": "app.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "app.py",
+          "start_line": 1,
+          "end_line": 3,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        "entry_id": "F-309e68cd45f7af76d57b4ced"
+      },
+      "symbols": [
+        {
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "qualified_name": "app.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "app.py",
+          "start_line": 1,
+          "end_line": 3,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "E-8858f6315fec597baabd0bdc",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:2-2",
+          "digest": "5946a48c38c528351940096e2b8b12ee49ba86f866f80bf707d73edf70a56d4c",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "if x:\n    return True"
+        },
+        {
+          "evidence_id": "E-479cff3ba4ef67a512882c61",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:2-2",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "return True"
+        },
+        {
+          "evidence_id": "E-9c91d3bc1d2f10fb8b9f782f",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:3-3",
+          "digest": "5022d64d80dc1d060c673eaf194c0ed0bab0155a4c3329a8e554304ba8a1e384",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "return False"
+        }
+      ],
+      "contexts": [
+        {
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "call_site_id": "F-309e68cd45f7af76d57b4ced",
+          "path": [
+            "F-309e68cd45f7af76d57b4ced"
+          ],
+          "recursive": false
+        }
+      ],
+      "controls": [
+        {
+          "control_id": "B-7fd488e9d9238b781e627f62",
+          "kind": "alt",
+          "parent_id": "",
+          "exit_ids": [
+            "B-d0be858e3a141ca3f0548adf",
+            "B-48b3b05af2dc25a6434ec41f"
+          ],
+          "predecessors": [
+            "G-ba5a3f7b30b7d8be360202fd"
+          ],
+          "successors": [
+            "B-48b3b05af2dc25a6434ec41f",
+            "B-d0be858e3a141ca3f0548adf"
+          ],
+          "condition": "x",
+          "merge_id": "B-7956acc3c984de4889c3f5ad",
+          "termination": "",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ],
+          "transfer_boundary": ""
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "S-3e11d0d640387a37f8424ed3",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "return",
+          "sender": "app.flow",
+          "receiver": "app.flow",
+          "label": "return True",
+          "control_exit": "B-d0be858e3a141ca3f0548adf",
+          "evidence_ids": [
+            "E-479cff3ba4ef67a512882c61"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-661d58469f603a5b5d8b7be9",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "return",
+          "sender": "app.flow",
+          "receiver": "app.flow",
+          "label": "return False",
+          "control_exit": "B-48b3b05af2dc25a6434ec41f",
+          "evidence_ids": [
+            "E-9c91d3bc1d2f10fb8b9f782f"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        }
+      ],
+      "external": [],
+      "gaps": [],
+      "sequence": {
+        "block_id": "B-11fc3900444f39437f7f6a89",
+        "kind": "sequence",
+        "label": "app.flow",
+        "arms": [
+          {
+            "exit_id": "",
+            "label": "",
+            "items": [
+              {
+                "block_id": "B-7fd488e9d9238b781e627f62",
+                "kind": "alt",
+                "label": "x",
+                "arms": [
+                  {
+                    "exit_id": "B-d0be858e3a141ca3f0548adf",
+                    "label": "true",
+                    "items": [
+                      {
+                        "step_id": "S-3e11d0d640387a37f8424ed3"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-48b3b05af2dc25a6434ec41f",
+                    "label": "false",
+                    "items": [
+                      {
+                        "step_id": "S-661d58469f603a5b5d8b7be9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ordering": [
+        {
+          "block_id": "B-11fc3900444f39437f7f6a89",
+          "exit_id": "",
+          "item_ids": [
+            "B-7fd488e9d9238b781e627f62"
+          ],
+          "label": ""
+        },
+        {
+          "block_id": "B-7fd488e9d9238b781e627f62",
+          "exit_id": "B-d0be858e3a141ca3f0548adf",
+          "item_ids": [
+            "S-3e11d0d640387a37f8424ed3"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-7fd488e9d9238b781e627f62",
+          "exit_id": "B-48b3b05af2dc25a6434ec41f",
+          "item_ids": [
+            "S-661d58469f603a5b5d8b7be9"
+          ],
+          "label": "false"
+        }
+      ],
+      "control_flow": [
+        {
+          "source_id": "B-48b3b05af2dc25a6434ec41f",
+          "target_id": "S-661d58469f603a5b5d8b7be9",
+          "kind": "enter",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ]
+        },
+        {
+          "source_id": "B-7956acc3c984de4889c3f5ad",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "next",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ]
+        },
+        {
+          "source_id": "B-7fd488e9d9238b781e627f62",
+          "target_id": "B-48b3b05af2dc25a6434ec41f",
+          "kind": "arm",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ]
+        },
+        {
+          "source_id": "B-7fd488e9d9238b781e627f62",
+          "target_id": "B-d0be858e3a141ca3f0548adf",
+          "kind": "arm",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ]
+        },
+        {
+          "source_id": "B-d0be858e3a141ca3f0548adf",
+          "target_id": "S-3e11d0d640387a37f8424ed3",
+          "kind": "enter",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-8858f6315fec597baabd0bdc"
+          ]
+        },
+        {
+          "source_id": "G-ba5a3f7b30b7d8be360202fd",
+          "target_id": "B-7fd488e9d9238b781e627f62",
+          "kind": "entry",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": []
+        },
+        {
+          "source_id": "S-3e11d0d640387a37f8424ed3",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "return",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-479cff3ba4ef67a512882c61"
+          ]
+        },
+        {
+          "source_id": "S-661d58469f603a5b5d8b7be9",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "return",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-9c91d3bc1d2f10fb8b9f782f"
+          ]
+        }
+      ]
+    }
+  },
+  "linear": {
+    "source": "def lookup(order_id):\n return {'id': order_id}\ndef flow(order_id):\n order = lookup(order_id)\n return order\n",
+    "path": "linear.py",
+    "entry": "linear.flow",
+    "scope": {
+      "scope": {
+        "symbol": {
+          "symbol_id": "F-9003f5823862ef13c23447bb",
+          "qualified_name": "linear.flow",
+          "signature": "order_id",
+          "language": "python",
+          "path": "linear.py",
+          "start_line": 3,
+          "end_line": 5,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        "entry_id": "F-9003f5823862ef13c23447bb"
+      },
+      "symbols": [
+        {
+          "symbol_id": "F-9003f5823862ef13c23447bb",
+          "qualified_name": "linear.flow",
+          "signature": "order_id",
+          "language": "python",
+          "path": "linear.py",
+          "start_line": 3,
+          "end_line": 5,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        {
+          "symbol_id": "F-6cd4c1490ac05bdb641fda1c",
+          "qualified_name": "linear.lookup",
+          "signature": "order_id",
+          "language": "python",
+          "path": "linear.py",
+          "start_line": 1,
+          "end_line": 2,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "E-b018020ddcf5f09048287791",
+          "origin": "code",
+          "path": "linear.py",
+          "anchor": "line:4-4",
+          "digest": "d5f508a18e28e329994dee361c4e6dfe26a467014693a85b164f9a1fb6572a51",
+          "symbol_id": "F-9003f5823862ef13c23447bb",
+          "boundary": "selected static scope",
+          "text": "order = lookup(order_id)"
+        },
+        {
+          "evidence_id": "E-e206bf2a22d9abf3df71ce52",
+          "origin": "code",
+          "path": "linear.py",
+          "anchor": "line:4-4",
+          "digest": "b965d5dc6c65178c46b4518e987399fbce7c6bd189fcafd3e8272ce1fdd2401b",
+          "symbol_id": "F-9003f5823862ef13c23447bb",
+          "boundary": "selected static scope",
+          "text": "lookup(order_id)"
+        },
+        {
+          "evidence_id": "E-04331c3a2be5ef6279d671b4",
+          "origin": "code",
+          "path": "linear.py",
+          "anchor": "line:2-2",
+          "digest": "038f2641a7c3e0123ec2dc8827b38c7e74b4deca72ffd2d27e7244df413e42f0",
+          "symbol_id": "F-6cd4c1490ac05bdb641fda1c",
+          "boundary": "selected static scope",
+          "text": "return {'id': order_id}"
+        },
+        {
+          "evidence_id": "E-470878a9d1532cb9d86f9ad8",
+          "origin": "code",
+          "path": "linear.py",
+          "anchor": "line:5-5",
+          "digest": "589b0c54984c676360dc85208c8031138d01e4f570c8a423839868f6951db0b7",
+          "symbol_id": "F-9003f5823862ef13c23447bb",
+          "boundary": "selected static scope",
+          "text": "return order"
+        }
+      ],
+      "contexts": [
+        {
+          "context_id": "C-930fe488df28618f47835416",
+          "call_site_id": "F-9003f5823862ef13c23447bb",
+          "path": [
+            "F-9003f5823862ef13c23447bb"
+          ],
+          "recursive": false
+        },
+        {
+          "context_id": "C-b60736210e287152cdd61e51",
+          "call_site_id": "S-6c400cd8ff5ad2e9cc3a1c1c",
+          "path": [
+            "F-9003f5823862ef13c23447bb",
+            "S-6c400cd8ff5ad2e9cc3a1c1c"
+          ],
+          "recursive": false
+        }
+      ],
+      "controls": [],
+      "steps": [
+        {
+          "step_id": "S-6c400cd8ff5ad2e9cc3a1c1c",
+          "context_id": "C-930fe488df28618f47835416",
+          "kind": "call",
+          "sender": "linear.flow",
+          "receiver": "linear.lookup",
+          "label": "lookup",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-e206bf2a22d9abf3df71ce52"
+          ],
+          "dependencies": [],
+          "completion": "not_observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-833bba3dedf56d6349af1db7",
+          "context_id": "C-b60736210e287152cdd61e51",
+          "kind": "return",
+          "sender": "linear.lookup",
+          "receiver": "linear.lookup",
+          "label": "return {'id': order_id}",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-04331c3a2be5ef6279d671b4"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-59273bc47634982cb2178744",
+          "context_id": "C-930fe488df28618f47835416",
+          "kind": "call_return",
+          "sender": "linear.flow",
+          "receiver": "linear.lookup",
+          "label": "call returned",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-e206bf2a22d9abf3df71ce52"
+          ],
+          "dependencies": [
+            "S-6c400cd8ff5ad2e9cc3a1c1c"
+          ],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-5ed2a52ff8bba389c3b33233",
+          "context_id": "C-930fe488df28618f47835416",
+          "kind": "return",
+          "sender": "linear.flow",
+          "receiver": "linear.flow",
+          "label": "return order",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-470878a9d1532cb9d86f9ad8"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        }
+      ],
+      "external": [
+        {
+          "operation_id": "O-f8fe1c77c286936beeb53c29",
+          "call_site_id": "S-6c400cd8ff5ad2e9cc3a1c1c",
+          "receiver": "linear.lookup",
+          "evidence_ids": [
+            "E-e206bf2a22d9abf3df71ce52"
+          ],
+          "resolution": "project",
+          "boundary": "project declaration",
+          "side_effect": "supported syntax only",
+          "completion": "returned"
+        }
+      ],
+      "gaps": [],
+      "sequence": {
+        "block_id": "B-d40820ec290373f6ef79d8c4",
+        "kind": "sequence",
+        "label": "linear.flow",
+        "arms": [
+          {
+            "exit_id": "",
+            "label": "",
+            "items": [
+              {
+                "step_id": "S-6c400cd8ff5ad2e9cc3a1c1c"
+              },
+              {
+                "step_id": "S-833bba3dedf56d6349af1db7"
+              },
+              {
+                "step_id": "S-59273bc47634982cb2178744"
+              },
+              {
+                "step_id": "S-5ed2a52ff8bba389c3b33233"
+              }
+            ]
+          }
+        ]
+      },
+      "ordering": [
+        {
+          "block_id": "B-d40820ec290373f6ef79d8c4",
+          "exit_id": "",
+          "item_ids": [
+            "S-6c400cd8ff5ad2e9cc3a1c1c",
+            "S-833bba3dedf56d6349af1db7",
+            "S-59273bc47634982cb2178744",
+            "S-5ed2a52ff8bba389c3b33233"
+          ],
+          "label": ""
+        }
+      ],
+      "control_flow": [
+        {
+          "source_id": "G-a4d709c10ed13927166b3340",
+          "target_id": "S-6c400cd8ff5ad2e9cc3a1c1c",
+          "kind": "entry",
+          "context_id": "C-930fe488df28618f47835416",
+          "evidence_ids": []
+        },
+        {
+          "source_id": "S-59273bc47634982cb2178744",
+          "target_id": "S-5ed2a52ff8bba389c3b33233",
+          "kind": "next",
+          "context_id": "C-930fe488df28618f47835416",
+          "evidence_ids": [
+            "E-e206bf2a22d9abf3df71ce52"
+          ]
+        },
+        {
+          "source_id": "S-5ed2a52ff8bba389c3b33233",
+          "target_id": "G-8c6502367b7e60b596ca3631",
+          "kind": "return",
+          "context_id": "C-930fe488df28618f47835416",
+          "evidence_ids": [
+            "E-470878a9d1532cb9d86f9ad8"
+          ]
+        },
+        {
+          "source_id": "S-6c400cd8ff5ad2e9cc3a1c1c",
+          "target_id": "S-833bba3dedf56d6349af1db7",
+          "kind": "next",
+          "context_id": "C-930fe488df28618f47835416",
+          "evidence_ids": [
+            "E-e206bf2a22d9abf3df71ce52"
+          ]
+        },
+        {
+          "source_id": "S-833bba3dedf56d6349af1db7",
+          "target_id": "S-59273bc47634982cb2178744",
+          "kind": "resume",
+          "context_id": "C-b60736210e287152cdd61e51",
+          "evidence_ids": [
+            "E-04331c3a2be5ef6279d671b4"
+          ]
+        }
+      ]
+    }
+  },
+  "loop": {
+    "source": "def flow(xs):\n for x in xs:\n  if x: break\n  continue\n else:\n  print('normal exit')\n return True\n",
+    "path": "loop.py",
+    "entry": "loop.flow",
+    "scope": {
+      "scope": {
+        "symbol": {
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "qualified_name": "loop.flow",
+          "signature": "xs",
+          "language": "python",
+          "path": "loop.py",
+          "start_line": 1,
+          "end_line": 7,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        "entry_id": "F-f8e3534560446cf0a96053c1"
+      },
+      "symbols": [
+        {
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "qualified_name": "loop.flow",
+          "signature": "xs",
+          "language": "python",
+          "path": "loop.py",
+          "start_line": 1,
+          "end_line": 7,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "E-ed0471ad8378c7712297fd0e",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:2-6",
+          "digest": "70de704980a8e83a0ebecb5cee8352c832c2490a0bccb531404720c54487bb94",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "for x in xs:\n    if x:\n        break\n    continue\nelse:\n    print('normal exit')"
+        },
+        {
+          "evidence_id": "E-8ef0d686373f9b42df555163",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:3-3",
+          "digest": "7fb47de5497ac177d23088356466eea1e7380c380ffd87903882009e069307e5",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "if x:\n    break"
+        },
+        {
+          "evidence_id": "E-32c7e843a0d67719d7e920e0",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:3-3",
+          "digest": "cb0326b8e430f5deee759d3f88ae107ff4e2e4874d8ed0d2e13c887475b29e7b",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "break"
+        },
+        {
+          "evidence_id": "E-cdc2e74f2accb920b9814f04",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:4-4",
+          "digest": "59a24da0a12d04782f7cf64f9b90bd661706e4a0f6f38085d071841e567f74d2",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "continue"
+        },
+        {
+          "evidence_id": "E-4829f6b35d69e82684554d92",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:6-6",
+          "digest": "64adc25bb2e9b1c358f3e2256aec4d930952351f4fbf391b4f21eedf77a39328",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "print('normal exit')"
+        },
+        {
+          "evidence_id": "E-cdaac8d54cfc1fdcb447136f",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:6-6",
+          "digest": "c918fd8b47972ee68b6e42e8b9f60ba66a3bce38f0ca7455d85a6e02ead65fcf",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "print('normal exit')"
+        },
+        {
+          "evidence_id": "E-e2729bb6c0327e1e2d2e2087",
+          "origin": "code",
+          "path": "loop.py",
+          "anchor": "line:7-7",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-f8e3534560446cf0a96053c1",
+          "boundary": "selected static scope",
+          "text": "return True"
+        }
+      ],
+      "contexts": [
+        {
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "call_site_id": "F-f8e3534560446cf0a96053c1",
+          "path": [
+            "F-f8e3534560446cf0a96053c1"
+          ],
+          "recursive": false
+        }
+      ],
+      "controls": [
+        {
+          "control_id": "B-cc09e118a06f017940650641",
+          "kind": "alt",
+          "parent_id": "B-eab42345bbb0f95b94b5f155",
+          "exit_ids": [
+            "B-1b5680a1e6f0c78ab9f95b94",
+            "B-090b854a6e949745a90487a3"
+          ],
+          "predecessors": [
+            "B-effcb1d1eada9567c290253f"
+          ],
+          "successors": [
+            "B-090b854a6e949745a90487a3",
+            "B-1b5680a1e6f0c78ab9f95b94"
+          ],
+          "condition": "x",
+          "merge_id": "B-ac8887ad9ba1b183d0e54465",
+          "termination": "",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ],
+          "transfer_boundary": ""
+        },
+        {
+          "control_id": "B-eab42345bbb0f95b94b5f155",
+          "kind": "loop",
+          "parent_id": "",
+          "exit_ids": [
+            "B-effcb1d1eada9567c290253f",
+            "B-a65edad09cdd130cda9c3ad2",
+            "B-3171600eff9bd1cf55b5065d"
+          ],
+          "predecessors": [
+            "G-c766361b14b31f01b3a8c30d",
+            "S-80710a0cb0fd8261f76671ba"
+          ],
+          "successors": [
+            "B-3171600eff9bd1cf55b5065d",
+            "B-a65edad09cdd130cda9c3ad2",
+            "B-effcb1d1eada9567c290253f"
+          ],
+          "condition": "xs",
+          "merge_id": "B-267bf45dd7171af6541241b4",
+          "termination": "",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ],
+          "transfer_boundary": "loop"
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "S-ca72662344c038c448a28077",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "kind": "break",
+          "sender": "loop.flow",
+          "receiver": "loop.flow",
+          "label": "break",
+          "control_exit": "B-1b5680a1e6f0c78ab9f95b94",
+          "evidence_ids": [
+            "E-32c7e843a0d67719d7e920e0"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-80710a0cb0fd8261f76671ba",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "kind": "continue",
+          "sender": "loop.flow",
+          "receiver": "loop.flow",
+          "label": "continue",
+          "control_exit": "B-effcb1d1eada9567c290253f",
+          "evidence_ids": [
+            "E-cdc2e74f2accb920b9814f04"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-579ed89c9e57a0e4e4a47b8e",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "kind": "call",
+          "sender": "loop.flow",
+          "receiver": "Python builtin print",
+          "label": "print",
+          "control_exit": "B-a65edad09cdd130cda9c3ad2",
+          "evidence_ids": [
+            "E-cdaac8d54cfc1fdcb447136f"
+          ],
+          "dependencies": [],
+          "completion": "not_observed",
+          "sender_role": "service",
+          "receiver_role": "external"
+        },
+        {
+          "step_id": "S-857aaec5093e59c77cdb33e2",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "kind": "call_return",
+          "sender": "loop.flow",
+          "receiver": "Python builtin print",
+          "label": "call returned",
+          "control_exit": "B-a65edad09cdd130cda9c3ad2",
+          "evidence_ids": [
+            "E-cdaac8d54cfc1fdcb447136f"
+          ],
+          "dependencies": [
+            "S-579ed89c9e57a0e4e4a47b8e"
+          ],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "external"
+        },
+        {
+          "step_id": "S-9b7a3e1c323e0b9c0bcbadd5",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "kind": "return",
+          "sender": "loop.flow",
+          "receiver": "loop.flow",
+          "label": "return True",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-e2729bb6c0327e1e2d2e2087"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        }
+      ],
+      "external": [
+        {
+          "operation_id": "O-72efdec4ba142611f058d6ad",
+          "call_site_id": "S-579ed89c9e57a0e4e4a47b8e",
+          "receiver": "Python builtin print",
+          "evidence_ids": [
+            "E-cdaac8d54cfc1fdcb447136f"
+          ],
+          "resolution": "summary",
+          "boundary": "dependency internals not expanded",
+          "side_effect": "supported syntax only",
+          "completion": "returned"
+        }
+      ],
+      "gaps": [],
+      "sequence": {
+        "block_id": "B-db0c493c58327721fd62f5ef",
+        "kind": "sequence",
+        "label": "loop.flow",
+        "arms": [
+          {
+            "exit_id": "",
+            "label": "",
+            "items": [
+              {
+                "block_id": "B-eab42345bbb0f95b94b5f155",
+                "kind": "loop",
+                "label": "xs",
+                "arms": [
+                  {
+                    "exit_id": "B-effcb1d1eada9567c290253f",
+                    "label": "iteration",
+                    "items": [
+                      {
+                        "block_id": "B-cc09e118a06f017940650641",
+                        "kind": "alt",
+                        "label": "x",
+                        "arms": [
+                          {
+                            "exit_id": "B-1b5680a1e6f0c78ab9f95b94",
+                            "label": "true",
+                            "items": [
+                              {
+                                "step_id": "S-ca72662344c038c448a28077"
+                              }
+                            ]
+                          },
+                          {
+                            "exit_id": "B-090b854a6e949745a90487a3",
+                            "label": "false",
+                            "items": []
+                          }
+                        ]
+                      },
+                      {
+                        "step_id": "S-80710a0cb0fd8261f76671ba"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-a65edad09cdd130cda9c3ad2",
+                    "label": "normal exhaustion / else",
+                    "items": [
+                      {
+                        "step_id": "S-579ed89c9e57a0e4e4a47b8e"
+                      },
+                      {
+                        "step_id": "S-857aaec5093e59c77cdb33e2"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-3171600eff9bd1cf55b5065d",
+                    "label": "break exit",
+                    "items": []
+                  }
+                ]
+              },
+              {
+                "step_id": "S-9b7a3e1c323e0b9c0bcbadd5"
+              }
+            ]
+          }
+        ]
+      },
+      "ordering": [
+        {
+          "block_id": "B-db0c493c58327721fd62f5ef",
+          "exit_id": "",
+          "item_ids": [
+            "B-eab42345bbb0f95b94b5f155",
+            "S-9b7a3e1c323e0b9c0bcbadd5"
+          ],
+          "label": ""
+        },
+        {
+          "block_id": "B-eab42345bbb0f95b94b5f155",
+          "exit_id": "B-effcb1d1eada9567c290253f",
+          "item_ids": [
+            "B-cc09e118a06f017940650641",
+            "S-80710a0cb0fd8261f76671ba"
+          ],
+          "label": "iteration"
+        },
+        {
+          "block_id": "B-cc09e118a06f017940650641",
+          "exit_id": "B-1b5680a1e6f0c78ab9f95b94",
+          "item_ids": [
+            "S-ca72662344c038c448a28077"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-cc09e118a06f017940650641",
+          "exit_id": "B-090b854a6e949745a90487a3",
+          "item_ids": [],
+          "label": "false"
+        },
+        {
+          "block_id": "B-eab42345bbb0f95b94b5f155",
+          "exit_id": "B-a65edad09cdd130cda9c3ad2",
+          "item_ids": [
+            "S-579ed89c9e57a0e4e4a47b8e",
+            "S-857aaec5093e59c77cdb33e2"
+          ],
+          "label": "normal exhaustion / else"
+        },
+        {
+          "block_id": "B-eab42345bbb0f95b94b5f155",
+          "exit_id": "B-3171600eff9bd1cf55b5065d",
+          "item_ids": [],
+          "label": "break exit"
+        }
+      ],
+      "control_flow": [
+        {
+          "source_id": "B-090b854a6e949745a90487a3",
+          "target_id": "B-ac8887ad9ba1b183d0e54465",
+          "kind": "enter",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ]
+        },
+        {
+          "source_id": "B-1b5680a1e6f0c78ab9f95b94",
+          "target_id": "S-ca72662344c038c448a28077",
+          "kind": "enter",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ]
+        },
+        {
+          "source_id": "B-267bf45dd7171af6541241b4",
+          "target_id": "S-9b7a3e1c323e0b9c0bcbadd5",
+          "kind": "next",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-3171600eff9bd1cf55b5065d",
+          "target_id": "B-267bf45dd7171af6541241b4",
+          "kind": "enter",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-a65edad09cdd130cda9c3ad2",
+          "target_id": "S-579ed89c9e57a0e4e4a47b8e",
+          "kind": "enter",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-ac8887ad9ba1b183d0e54465",
+          "target_id": "S-80710a0cb0fd8261f76671ba",
+          "kind": "next",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ]
+        },
+        {
+          "source_id": "B-cc09e118a06f017940650641",
+          "target_id": "B-090b854a6e949745a90487a3",
+          "kind": "arm",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ]
+        },
+        {
+          "source_id": "B-cc09e118a06f017940650641",
+          "target_id": "B-1b5680a1e6f0c78ab9f95b94",
+          "kind": "arm",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-8ef0d686373f9b42df555163"
+          ]
+        },
+        {
+          "source_id": "B-eab42345bbb0f95b94b5f155",
+          "target_id": "B-3171600eff9bd1cf55b5065d",
+          "kind": "arm",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-eab42345bbb0f95b94b5f155",
+          "target_id": "B-a65edad09cdd130cda9c3ad2",
+          "kind": "arm",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-eab42345bbb0f95b94b5f155",
+          "target_id": "B-effcb1d1eada9567c290253f",
+          "kind": "arm",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "B-effcb1d1eada9567c290253f",
+          "target_id": "B-cc09e118a06f017940650641",
+          "kind": "enter",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-ed0471ad8378c7712297fd0e"
+          ]
+        },
+        {
+          "source_id": "G-c766361b14b31f01b3a8c30d",
+          "target_id": "B-eab42345bbb0f95b94b5f155",
+          "kind": "entry",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": []
+        },
+        {
+          "source_id": "S-579ed89c9e57a0e4e4a47b8e",
+          "target_id": "S-857aaec5093e59c77cdb33e2",
+          "kind": "next",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-cdaac8d54cfc1fdcb447136f"
+          ]
+        },
+        {
+          "source_id": "S-80710a0cb0fd8261f76671ba",
+          "target_id": "B-eab42345bbb0f95b94b5f155",
+          "kind": "continue",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-cdc2e74f2accb920b9814f04"
+          ]
+        },
+        {
+          "source_id": "S-857aaec5093e59c77cdb33e2",
+          "target_id": "B-267bf45dd7171af6541241b4",
+          "kind": "merge",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-cdaac8d54cfc1fdcb447136f"
+          ]
+        },
+        {
+          "source_id": "S-9b7a3e1c323e0b9c0bcbadd5",
+          "target_id": "G-1f972d06cc4e91e776f6a0e5",
+          "kind": "return",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-e2729bb6c0327e1e2d2e2087"
+          ]
+        },
+        {
+          "source_id": "S-ca72662344c038c448a28077",
+          "target_id": "B-3171600eff9bd1cf55b5065d",
+          "kind": "break",
+          "context_id": "C-476adcf4f6ff315183ec341f",
+          "evidence_ids": [
+            "E-32c7e843a0d67719d7e920e0"
+          ]
+        }
+      ]
+    }
+  },
+  "inline": {
+    "source": "def eligible(x):\n if x: return True\n return False\ndef flow(x):\n if eligible(x): return True\n return False\n",
+    "path": "app.py",
+    "entry": "app.flow",
+    "scope": {
+      "scope": {
+        "symbol": {
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "qualified_name": "app.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "app.py",
+          "start_line": 4,
+          "end_line": 6,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        "entry_id": "F-309e68cd45f7af76d57b4ced"
+      },
+      "symbols": [
+        {
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "qualified_name": "app.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "app.py",
+          "start_line": 4,
+          "end_line": 6,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        {
+          "symbol_id": "F-69534f1a793291956049587f",
+          "qualified_name": "app.eligible",
+          "signature": "x",
+          "language": "python",
+          "path": "app.py",
+          "start_line": 1,
+          "end_line": 3,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "E-594461986acc47d07efae91b",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:5-5",
+          "digest": "e06840e00d4d95b62e3524f0d1abec05ae8506b0fdd5713ad35e2bd81566c3fe",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "if eligible(x):\n    return True"
+        },
+        {
+          "evidence_id": "E-33fe8eba7f46643368e2d63f",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:5-5",
+          "digest": "f9f7ae7f7897e79ab0f59a453c68918816b57b5f6cac52f0b2e51a3f05643c76",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "eligible(x)"
+        },
+        {
+          "evidence_id": "E-4cb8ec43dcb713bc26a26c9d",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:2-2",
+          "digest": "5946a48c38c528351940096e2b8b12ee49ba86f866f80bf707d73edf70a56d4c",
+          "symbol_id": "F-69534f1a793291956049587f",
+          "boundary": "selected static scope",
+          "text": "if x:\n    return True"
+        },
+        {
+          "evidence_id": "E-e936cb9ea26306e4f116467b",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:2-2",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-69534f1a793291956049587f",
+          "boundary": "selected static scope",
+          "text": "return True"
+        },
+        {
+          "evidence_id": "E-3e2863c483a5a66047d1f7be",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:3-3",
+          "digest": "5022d64d80dc1d060c673eaf194c0ed0bab0155a4c3329a8e554304ba8a1e384",
+          "symbol_id": "F-69534f1a793291956049587f",
+          "boundary": "selected static scope",
+          "text": "return False"
+        },
+        {
+          "evidence_id": "E-479cff3ba4ef67a512882c61",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:5-5",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "return True"
+        },
+        {
+          "evidence_id": "E-9c91d3bc1d2f10fb8b9f782f",
+          "origin": "code",
+          "path": "app.py",
+          "anchor": "line:6-6",
+          "digest": "5022d64d80dc1d060c673eaf194c0ed0bab0155a4c3329a8e554304ba8a1e384",
+          "symbol_id": "F-309e68cd45f7af76d57b4ced",
+          "boundary": "selected static scope",
+          "text": "return False"
+        }
+      ],
+      "contexts": [
+        {
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "call_site_id": "F-309e68cd45f7af76d57b4ced",
+          "path": [
+            "F-309e68cd45f7af76d57b4ced"
+          ],
+          "recursive": false
+        },
+        {
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "call_site_id": "S-8334687965a44457dd03db37",
+          "path": [
+            "F-309e68cd45f7af76d57b4ced",
+            "S-8334687965a44457dd03db37"
+          ],
+          "recursive": false
+        }
+      ],
+      "controls": [
+        {
+          "control_id": "B-2c69ab5eeb51ea446b914bfd",
+          "kind": "alt",
+          "parent_id": "",
+          "exit_ids": [
+            "B-591d54e347ad9ba99daa8232",
+            "B-87ff90274d6882e9ca4af158"
+          ],
+          "predecessors": [
+            "S-8334687965a44457dd03db37"
+          ],
+          "successors": [
+            "B-591d54e347ad9ba99daa8232",
+            "B-87ff90274d6882e9ca4af158"
+          ],
+          "condition": "x",
+          "merge_id": "B-4bbf4e9274277d350e789049",
+          "termination": "",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ],
+          "transfer_boundary": ""
+        },
+        {
+          "control_id": "B-fd89983387a962f744db232a",
+          "kind": "alt",
+          "parent_id": "",
+          "exit_ids": [
+            "B-ef15d73d2950b42e346cded1",
+            "B-2bbb3206304452ac5954a8cc"
+          ],
+          "predecessors": [
+            "S-8f817e38e79615b656bf5123"
+          ],
+          "successors": [
+            "B-2bbb3206304452ac5954a8cc",
+            "B-ef15d73d2950b42e346cded1"
+          ],
+          "condition": "eligible(x)",
+          "merge_id": "B-0160d1880ef58c266606d846",
+          "termination": "",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ],
+          "transfer_boundary": ""
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "S-8334687965a44457dd03db37",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "call",
+          "sender": "app.flow",
+          "receiver": "app.eligible",
+          "label": "eligible",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-33fe8eba7f46643368e2d63f"
+          ],
+          "dependencies": [],
+          "completion": "not_observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-879c36fbde904402d93d217f",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "kind": "return",
+          "sender": "app.eligible",
+          "receiver": "app.eligible",
+          "label": "return True",
+          "control_exit": "B-591d54e347ad9ba99daa8232",
+          "evidence_ids": [
+            "E-e936cb9ea26306e4f116467b"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-64b2058e56fb9c79aca9aa12",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "kind": "return",
+          "sender": "app.eligible",
+          "receiver": "app.eligible",
+          "label": "return False",
+          "control_exit": "B-87ff90274d6882e9ca4af158",
+          "evidence_ids": [
+            "E-3e2863c483a5a66047d1f7be"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-8f817e38e79615b656bf5123",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "call_return",
+          "sender": "app.flow",
+          "receiver": "app.eligible",
+          "label": "call returned",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-33fe8eba7f46643368e2d63f"
+          ],
+          "dependencies": [
+            "S-8334687965a44457dd03db37"
+          ],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-3e11d0d640387a37f8424ed3",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "return",
+          "sender": "app.flow",
+          "receiver": "app.flow",
+          "label": "return True",
+          "control_exit": "B-ef15d73d2950b42e346cded1",
+          "evidence_ids": [
+            "E-479cff3ba4ef67a512882c61"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-661d58469f603a5b5d8b7be9",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "kind": "return",
+          "sender": "app.flow",
+          "receiver": "app.flow",
+          "label": "return False",
+          "control_exit": "B-2bbb3206304452ac5954a8cc",
+          "evidence_ids": [
+            "E-9c91d3bc1d2f10fb8b9f782f"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        }
+      ],
+      "external": [
+        {
+          "operation_id": "O-eb43193af5c22845dd9f24e6",
+          "call_site_id": "S-8334687965a44457dd03db37",
+          "receiver": "app.eligible",
+          "evidence_ids": [
+            "E-33fe8eba7f46643368e2d63f"
+          ],
+          "resolution": "project",
+          "boundary": "project declaration",
+          "side_effect": "supported syntax only",
+          "completion": "returned"
+        }
+      ],
+      "gaps": [],
+      "sequence": {
+        "block_id": "B-11fc3900444f39437f7f6a89",
+        "kind": "sequence",
+        "label": "app.flow",
+        "arms": [
+          {
+            "exit_id": "",
+            "label": "",
+            "items": [
+              {
+                "step_id": "S-8334687965a44457dd03db37"
+              },
+              {
+                "block_id": "B-2c69ab5eeb51ea446b914bfd",
+                "kind": "alt",
+                "label": "x",
+                "arms": [
+                  {
+                    "exit_id": "B-591d54e347ad9ba99daa8232",
+                    "label": "true",
+                    "items": [
+                      {
+                        "step_id": "S-879c36fbde904402d93d217f"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-87ff90274d6882e9ca4af158",
+                    "label": "false",
+                    "items": [
+                      {
+                        "step_id": "S-64b2058e56fb9c79aca9aa12"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "step_id": "S-8f817e38e79615b656bf5123"
+              },
+              {
+                "block_id": "B-fd89983387a962f744db232a",
+                "kind": "alt",
+                "label": "eligible(x)",
+                "arms": [
+                  {
+                    "exit_id": "B-ef15d73d2950b42e346cded1",
+                    "label": "true",
+                    "items": [
+                      {
+                        "step_id": "S-3e11d0d640387a37f8424ed3"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-2bbb3206304452ac5954a8cc",
+                    "label": "false",
+                    "items": [
+                      {
+                        "step_id": "S-661d58469f603a5b5d8b7be9"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "ordering": [
+        {
+          "block_id": "B-11fc3900444f39437f7f6a89",
+          "exit_id": "",
+          "item_ids": [
+            "S-8334687965a44457dd03db37",
+            "B-2c69ab5eeb51ea446b914bfd",
+            "S-8f817e38e79615b656bf5123",
+            "B-fd89983387a962f744db232a"
+          ],
+          "label": ""
+        },
+        {
+          "block_id": "B-2c69ab5eeb51ea446b914bfd",
+          "exit_id": "B-591d54e347ad9ba99daa8232",
+          "item_ids": [
+            "S-879c36fbde904402d93d217f"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-2c69ab5eeb51ea446b914bfd",
+          "exit_id": "B-87ff90274d6882e9ca4af158",
+          "item_ids": [
+            "S-64b2058e56fb9c79aca9aa12"
+          ],
+          "label": "false"
+        },
+        {
+          "block_id": "B-fd89983387a962f744db232a",
+          "exit_id": "B-ef15d73d2950b42e346cded1",
+          "item_ids": [
+            "S-3e11d0d640387a37f8424ed3"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-fd89983387a962f744db232a",
+          "exit_id": "B-2bbb3206304452ac5954a8cc",
+          "item_ids": [
+            "S-661d58469f603a5b5d8b7be9"
+          ],
+          "label": "false"
+        }
+      ],
+      "control_flow": [
+        {
+          "source_id": "B-0160d1880ef58c266606d846",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "next",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ]
+        },
+        {
+          "source_id": "B-2bbb3206304452ac5954a8cc",
+          "target_id": "S-661d58469f603a5b5d8b7be9",
+          "kind": "enter",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ]
+        },
+        {
+          "source_id": "B-2c69ab5eeb51ea446b914bfd",
+          "target_id": "B-591d54e347ad9ba99daa8232",
+          "kind": "arm",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ]
+        },
+        {
+          "source_id": "B-2c69ab5eeb51ea446b914bfd",
+          "target_id": "B-87ff90274d6882e9ca4af158",
+          "kind": "arm",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ]
+        },
+        {
+          "source_id": "B-4bbf4e9274277d350e789049",
+          "target_id": "S-8f817e38e79615b656bf5123",
+          "kind": "next",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ]
+        },
+        {
+          "source_id": "B-591d54e347ad9ba99daa8232",
+          "target_id": "S-879c36fbde904402d93d217f",
+          "kind": "enter",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ]
+        },
+        {
+          "source_id": "B-87ff90274d6882e9ca4af158",
+          "target_id": "S-64b2058e56fb9c79aca9aa12",
+          "kind": "enter",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-4cb8ec43dcb713bc26a26c9d"
+          ]
+        },
+        {
+          "source_id": "B-ef15d73d2950b42e346cded1",
+          "target_id": "S-3e11d0d640387a37f8424ed3",
+          "kind": "enter",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ]
+        },
+        {
+          "source_id": "B-fd89983387a962f744db232a",
+          "target_id": "B-2bbb3206304452ac5954a8cc",
+          "kind": "arm",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ]
+        },
+        {
+          "source_id": "B-fd89983387a962f744db232a",
+          "target_id": "B-ef15d73d2950b42e346cded1",
+          "kind": "arm",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-594461986acc47d07efae91b"
+          ]
+        },
+        {
+          "source_id": "G-ba5a3f7b30b7d8be360202fd",
+          "target_id": "S-8334687965a44457dd03db37",
+          "kind": "entry",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": []
+        },
+        {
+          "source_id": "S-3e11d0d640387a37f8424ed3",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "return",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-479cff3ba4ef67a512882c61"
+          ]
+        },
+        {
+          "source_id": "S-64b2058e56fb9c79aca9aa12",
+          "target_id": "S-8f817e38e79615b656bf5123",
+          "kind": "resume",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-3e2863c483a5a66047d1f7be"
+          ]
+        },
+        {
+          "source_id": "S-661d58469f603a5b5d8b7be9",
+          "target_id": "G-b1d13908902e04899a6e0d82",
+          "kind": "return",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-9c91d3bc1d2f10fb8b9f782f"
+          ]
+        },
+        {
+          "source_id": "S-8334687965a44457dd03db37",
+          "target_id": "B-2c69ab5eeb51ea446b914bfd",
+          "kind": "next",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-33fe8eba7f46643368e2d63f"
+          ]
+        },
+        {
+          "source_id": "S-879c36fbde904402d93d217f",
+          "target_id": "S-8f817e38e79615b656bf5123",
+          "kind": "resume",
+          "context_id": "C-913e953f50b6e346e6761a6f",
+          "evidence_ids": [
+            "E-e936cb9ea26306e4f116467b"
+          ]
+        },
+        {
+          "source_id": "S-8f817e38e79615b656bf5123",
+          "target_id": "B-fd89983387a962f744db232a",
+          "kind": "next",
+          "context_id": "C-f02f1cc3577b58901be75544",
+          "evidence_ids": [
+            "E-33fe8eba7f46643368e2d63f"
+          ]
+        }
+      ]
+    }
+  },
+  "resume": {
+    "source": "def helper(x):\n if x: return True\n return False\ndef flow(x):\n helper(x)\n helper(False)\n return True\n",
+    "path": "resume.py",
+    "entry": "resume.flow",
+    "scope": {
+      "scope": {
+        "symbol": {
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "qualified_name": "resume.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "resume.py",
+          "start_line": 4,
+          "end_line": 7,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        "entry_id": "F-a68519636bbc2c763ccdcb9f"
+      },
+      "symbols": [
+        {
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "qualified_name": "resume.flow",
+          "signature": "x",
+          "language": "python",
+          "path": "resume.py",
+          "start_line": 4,
+          "end_line": 7,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        },
+        {
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "qualified_name": "resume.helper",
+          "signature": "x",
+          "language": "python",
+          "path": "resume.py",
+          "start_line": 1,
+          "end_line": 3,
+          "selection_type": "symbol",
+          "registration_evidence": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidence_id": "E-86d9776c5d68597419c27a63",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:5-5",
+          "digest": "749d782d955845757bbcb35a0a214cf7fad9790a32f504ff7d241f8f5a90b78c",
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "boundary": "selected static scope",
+          "text": "helper(x)"
+        },
+        {
+          "evidence_id": "E-6d829c4f2628f6c025be3a04",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:5-5",
+          "digest": "70a62a3c8c8df1c2516a3050875dbe43ca9520537aeafccde80fb02f7b105860",
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "boundary": "selected static scope",
+          "text": "helper(x)"
+        },
+        {
+          "evidence_id": "E-41582eefbe30e4479d22b546",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:2-2",
+          "digest": "5946a48c38c528351940096e2b8b12ee49ba86f866f80bf707d73edf70a56d4c",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "if x:\n    return True"
+        },
+        {
+          "evidence_id": "E-36a1e2026ade1819e9725461",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:2-2",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "return True"
+        },
+        {
+          "evidence_id": "E-b073c6d05462e64182b51e75",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:3-3",
+          "digest": "5022d64d80dc1d060c673eaf194c0ed0bab0155a4c3329a8e554304ba8a1e384",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "return False"
+        },
+        {
+          "evidence_id": "E-2323fe06f15c807505597837",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:6-6",
+          "digest": "78e8cbffa75ba2ccee4f5579f2b30c88365e8ed02ddd665efda23a70f2c57bb7",
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "boundary": "selected static scope",
+          "text": "helper(False)"
+        },
+        {
+          "evidence_id": "E-19aa03f846cb9ae2f2d1e5ab",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:6-6",
+          "digest": "04307d3d38e696e348bfba1017cc55c785f601f26a8b8c6bf4a2b00c2cbeeba2",
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "boundary": "selected static scope",
+          "text": "helper(False)"
+        },
+        {
+          "evidence_id": "E-346a9dc9aa70bdc952b8431a",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:2-2",
+          "digest": "5946a48c38c528351940096e2b8b12ee49ba86f866f80bf707d73edf70a56d4c",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "if x:\n    return True"
+        },
+        {
+          "evidence_id": "E-a832c7abb9eb26f37d5d08d0",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:2-2",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "return True"
+        },
+        {
+          "evidence_id": "E-5a5328748f11d7f756d3d646",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:3-3",
+          "digest": "5022d64d80dc1d060c673eaf194c0ed0bab0155a4c3329a8e554304ba8a1e384",
+          "symbol_id": "F-f480ee840411952bb34befa8",
+          "boundary": "selected static scope",
+          "text": "return False"
+        },
+        {
+          "evidence_id": "E-2a5337478b2342a114ca50fc",
+          "origin": "code",
+          "path": "resume.py",
+          "anchor": "line:7-7",
+          "digest": "07ef66fa8eb4235afe4e55065dbea9dbe33bdbc786fec22b47758561827a1849",
+          "symbol_id": "F-a68519636bbc2c763ccdcb9f",
+          "boundary": "selected static scope",
+          "text": "return True"
+        }
+      ],
+      "contexts": [
+        {
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "call_site_id": "F-a68519636bbc2c763ccdcb9f",
+          "path": [
+            "F-a68519636bbc2c763ccdcb9f"
+          ],
+          "recursive": false
+        },
+        {
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "call_site_id": "S-26656a3bc0d66d23d7c431d6",
+          "path": [
+            "F-a68519636bbc2c763ccdcb9f",
+            "S-26656a3bc0d66d23d7c431d6"
+          ],
+          "recursive": false
+        },
+        {
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "call_site_id": "S-abcbea54c3650246f5ebdd03",
+          "path": [
+            "F-a68519636bbc2c763ccdcb9f",
+            "S-abcbea54c3650246f5ebdd03"
+          ],
+          "recursive": false
+        }
+      ],
+      "controls": [
+        {
+          "control_id": "B-2f44b90e211167141ed3546a",
+          "kind": "alt",
+          "parent_id": "",
+          "exit_ids": [
+            "B-a92bdfa2cc2c656cee54774c",
+            "B-c39f1190eb5d5a7bcaba90f3"
+          ],
+          "predecessors": [
+            "S-26656a3bc0d66d23d7c431d6"
+          ],
+          "successors": [
+            "B-a92bdfa2cc2c656cee54774c",
+            "B-c39f1190eb5d5a7bcaba90f3"
+          ],
+          "condition": "x",
+          "merge_id": "B-603d32c9acaa0eb7911382a5",
+          "termination": "",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ],
+          "transfer_boundary": ""
+        },
+        {
+          "control_id": "B-ffb0b27301ea08bbeb56ab09",
+          "kind": "alt",
+          "parent_id": "",
+          "exit_ids": [
+            "B-e85e219417eaf7546cbf640d",
+            "B-20ea36b0b91b437b3906ec35"
+          ],
+          "predecessors": [
+            "S-abcbea54c3650246f5ebdd03"
+          ],
+          "successors": [
+            "B-20ea36b0b91b437b3906ec35",
+            "B-e85e219417eaf7546cbf640d"
+          ],
+          "condition": "x",
+          "merge_id": "B-aad634836a04c9a405531bd0",
+          "termination": "",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ],
+          "transfer_boundary": ""
+        }
+      ],
+      "steps": [
+        {
+          "step_id": "S-26656a3bc0d66d23d7c431d6",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "kind": "call",
+          "sender": "resume.flow",
+          "receiver": "resume.helper",
+          "label": "helper",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-6d829c4f2628f6c025be3a04"
+          ],
+          "dependencies": [],
+          "completion": "not_observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-d0c74e7c12458457aa6e5c4a",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "kind": "return",
+          "sender": "resume.helper",
+          "receiver": "resume.helper",
+          "label": "return True",
+          "control_exit": "B-a92bdfa2cc2c656cee54774c",
+          "evidence_ids": [
+            "E-36a1e2026ade1819e9725461"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-1d425120973d9b9097be1d9c",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "kind": "return",
+          "sender": "resume.helper",
+          "receiver": "resume.helper",
+          "label": "return False",
+          "control_exit": "B-c39f1190eb5d5a7bcaba90f3",
+          "evidence_ids": [
+            "E-b073c6d05462e64182b51e75"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-af6119fb2c3c137a211fd926",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "kind": "call_return",
+          "sender": "resume.flow",
+          "receiver": "resume.helper",
+          "label": "call returned",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-6d829c4f2628f6c025be3a04"
+          ],
+          "dependencies": [
+            "S-26656a3bc0d66d23d7c431d6"
+          ],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-abcbea54c3650246f5ebdd03",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "kind": "call",
+          "sender": "resume.flow",
+          "receiver": "resume.helper",
+          "label": "helper",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-19aa03f846cb9ae2f2d1e5ab"
+          ],
+          "dependencies": [],
+          "completion": "not_observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-51484ed10b5b8b53348c167c",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "kind": "return",
+          "sender": "resume.helper",
+          "receiver": "resume.helper",
+          "label": "return True",
+          "control_exit": "B-e85e219417eaf7546cbf640d",
+          "evidence_ids": [
+            "E-a832c7abb9eb26f37d5d08d0"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-c30bb6a65724b1efafb6298a",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "kind": "return",
+          "sender": "resume.helper",
+          "receiver": "resume.helper",
+          "label": "return False",
+          "control_exit": "B-20ea36b0b91b437b3906ec35",
+          "evidence_ids": [
+            "E-5a5328748f11d7f756d3d646"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-fbaa23155827996a2fc34e8e",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "kind": "call_return",
+          "sender": "resume.flow",
+          "receiver": "resume.helper",
+          "label": "call returned",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-19aa03f846cb9ae2f2d1e5ab"
+          ],
+          "dependencies": [
+            "S-abcbea54c3650246f5ebdd03"
+          ],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        },
+        {
+          "step_id": "S-d2e12b32e348353d6d0d8876",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "kind": "return",
+          "sender": "resume.flow",
+          "receiver": "resume.flow",
+          "label": "return True",
+          "control_exit": "",
+          "evidence_ids": [
+            "E-2a5337478b2342a114ca50fc"
+          ],
+          "dependencies": [],
+          "completion": "observed",
+          "sender_role": "service",
+          "receiver_role": "service"
+        }
+      ],
+      "external": [
+        {
+          "operation_id": "O-23e07a5d3658dd5176ec5e2d",
+          "call_site_id": "S-26656a3bc0d66d23d7c431d6",
+          "receiver": "resume.helper",
+          "evidence_ids": [
+            "E-6d829c4f2628f6c025be3a04"
+          ],
+          "resolution": "project",
+          "boundary": "project declaration",
+          "side_effect": "supported syntax only",
+          "completion": "returned"
+        },
+        {
+          "operation_id": "O-2ac25dcfae9b30e9af13838f",
+          "call_site_id": "S-abcbea54c3650246f5ebdd03",
+          "receiver": "resume.helper",
+          "evidence_ids": [
+            "E-19aa03f846cb9ae2f2d1e5ab"
+          ],
+          "resolution": "project",
+          "boundary": "project declaration",
+          "side_effect": "supported syntax only",
+          "completion": "returned"
+        }
+      ],
+      "gaps": [],
+      "sequence": {
+        "block_id": "B-ec175906c53e9efe7d4a87db",
+        "kind": "sequence",
+        "label": "resume.flow",
+        "arms": [
+          {
+            "exit_id": "",
+            "label": "",
+            "items": [
+              {
+                "step_id": "S-26656a3bc0d66d23d7c431d6"
+              },
+              {
+                "block_id": "B-2f44b90e211167141ed3546a",
+                "kind": "alt",
+                "label": "x",
+                "arms": [
+                  {
+                    "exit_id": "B-a92bdfa2cc2c656cee54774c",
+                    "label": "true",
+                    "items": [
+                      {
+                        "step_id": "S-d0c74e7c12458457aa6e5c4a"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-c39f1190eb5d5a7bcaba90f3",
+                    "label": "false",
+                    "items": [
+                      {
+                        "step_id": "S-1d425120973d9b9097be1d9c"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "step_id": "S-af6119fb2c3c137a211fd926"
+              },
+              {
+                "step_id": "S-abcbea54c3650246f5ebdd03"
+              },
+              {
+                "block_id": "B-ffb0b27301ea08bbeb56ab09",
+                "kind": "alt",
+                "label": "x",
+                "arms": [
+                  {
+                    "exit_id": "B-e85e219417eaf7546cbf640d",
+                    "label": "true",
+                    "items": [
+                      {
+                        "step_id": "S-51484ed10b5b8b53348c167c"
+                      }
+                    ]
+                  },
+                  {
+                    "exit_id": "B-20ea36b0b91b437b3906ec35",
+                    "label": "false",
+                    "items": [
+                      {
+                        "step_id": "S-c30bb6a65724b1efafb6298a"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "step_id": "S-fbaa23155827996a2fc34e8e"
+              },
+              {
+                "step_id": "S-d2e12b32e348353d6d0d8876"
+              }
+            ]
+          }
+        ]
+      },
+      "ordering": [
+        {
+          "block_id": "B-ec175906c53e9efe7d4a87db",
+          "exit_id": "",
+          "item_ids": [
+            "S-26656a3bc0d66d23d7c431d6",
+            "B-2f44b90e211167141ed3546a",
+            "S-af6119fb2c3c137a211fd926",
+            "S-abcbea54c3650246f5ebdd03",
+            "B-ffb0b27301ea08bbeb56ab09",
+            "S-fbaa23155827996a2fc34e8e",
+            "S-d2e12b32e348353d6d0d8876"
+          ],
+          "label": ""
+        },
+        {
+          "block_id": "B-2f44b90e211167141ed3546a",
+          "exit_id": "B-a92bdfa2cc2c656cee54774c",
+          "item_ids": [
+            "S-d0c74e7c12458457aa6e5c4a"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-2f44b90e211167141ed3546a",
+          "exit_id": "B-c39f1190eb5d5a7bcaba90f3",
+          "item_ids": [
+            "S-1d425120973d9b9097be1d9c"
+          ],
+          "label": "false"
+        },
+        {
+          "block_id": "B-ffb0b27301ea08bbeb56ab09",
+          "exit_id": "B-e85e219417eaf7546cbf640d",
+          "item_ids": [
+            "S-51484ed10b5b8b53348c167c"
+          ],
+          "label": "true"
+        },
+        {
+          "block_id": "B-ffb0b27301ea08bbeb56ab09",
+          "exit_id": "B-20ea36b0b91b437b3906ec35",
+          "item_ids": [
+            "S-c30bb6a65724b1efafb6298a"
+          ],
+          "label": "false"
+        }
+      ],
+      "control_flow": [
+        {
+          "source_id": "B-20ea36b0b91b437b3906ec35",
+          "target_id": "S-c30bb6a65724b1efafb6298a",
+          "kind": "enter",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ]
+        },
+        {
+          "source_id": "B-2f44b90e211167141ed3546a",
+          "target_id": "B-a92bdfa2cc2c656cee54774c",
+          "kind": "arm",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ]
+        },
+        {
+          "source_id": "B-2f44b90e211167141ed3546a",
+          "target_id": "B-c39f1190eb5d5a7bcaba90f3",
+          "kind": "arm",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ]
+        },
+        {
+          "source_id": "B-603d32c9acaa0eb7911382a5",
+          "target_id": "S-af6119fb2c3c137a211fd926",
+          "kind": "next",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ]
+        },
+        {
+          "source_id": "B-a92bdfa2cc2c656cee54774c",
+          "target_id": "S-d0c74e7c12458457aa6e5c4a",
+          "kind": "enter",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ]
+        },
+        {
+          "source_id": "B-aad634836a04c9a405531bd0",
+          "target_id": "S-fbaa23155827996a2fc34e8e",
+          "kind": "next",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ]
+        },
+        {
+          "source_id": "B-c39f1190eb5d5a7bcaba90f3",
+          "target_id": "S-1d425120973d9b9097be1d9c",
+          "kind": "enter",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-41582eefbe30e4479d22b546"
+          ]
+        },
+        {
+          "source_id": "B-e85e219417eaf7546cbf640d",
+          "target_id": "S-51484ed10b5b8b53348c167c",
+          "kind": "enter",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ]
+        },
+        {
+          "source_id": "B-ffb0b27301ea08bbeb56ab09",
+          "target_id": "B-20ea36b0b91b437b3906ec35",
+          "kind": "arm",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ]
+        },
+        {
+          "source_id": "B-ffb0b27301ea08bbeb56ab09",
+          "target_id": "B-e85e219417eaf7546cbf640d",
+          "kind": "arm",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-346a9dc9aa70bdc952b8431a"
+          ]
+        },
+        {
+          "source_id": "G-97281f827ad1911c64942300",
+          "target_id": "S-26656a3bc0d66d23d7c431d6",
+          "kind": "entry",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": []
+        },
+        {
+          "source_id": "S-1d425120973d9b9097be1d9c",
+          "target_id": "S-af6119fb2c3c137a211fd926",
+          "kind": "resume",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-b073c6d05462e64182b51e75"
+          ]
+        },
+        {
+          "source_id": "S-26656a3bc0d66d23d7c431d6",
+          "target_id": "B-2f44b90e211167141ed3546a",
+          "kind": "next",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": [
+            "E-6d829c4f2628f6c025be3a04"
+          ]
+        },
+        {
+          "source_id": "S-51484ed10b5b8b53348c167c",
+          "target_id": "S-fbaa23155827996a2fc34e8e",
+          "kind": "resume",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-a832c7abb9eb26f37d5d08d0"
+          ]
+        },
+        {
+          "source_id": "S-abcbea54c3650246f5ebdd03",
+          "target_id": "B-ffb0b27301ea08bbeb56ab09",
+          "kind": "next",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": [
+            "E-19aa03f846cb9ae2f2d1e5ab"
+          ]
+        },
+        {
+          "source_id": "S-af6119fb2c3c137a211fd926",
+          "target_id": "S-abcbea54c3650246f5ebdd03",
+          "kind": "next",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": [
+            "E-6d829c4f2628f6c025be3a04"
+          ]
+        },
+        {
+          "source_id": "S-c30bb6a65724b1efafb6298a",
+          "target_id": "S-fbaa23155827996a2fc34e8e",
+          "kind": "resume",
+          "context_id": "C-0238d96193f44ae92eebe770",
+          "evidence_ids": [
+            "E-5a5328748f11d7f756d3d646"
+          ]
+        },
+        {
+          "source_id": "S-d0c74e7c12458457aa6e5c4a",
+          "target_id": "S-af6119fb2c3c137a211fd926",
+          "kind": "resume",
+          "context_id": "C-32689b49c90e7de377e6dc36",
+          "evidence_ids": [
+            "E-36a1e2026ade1819e9725461"
+          ]
+        },
+        {
+          "source_id": "S-d2e12b32e348353d6d0d8876",
+          "target_id": "G-ece094c462242d1a2d287fea",
+          "kind": "return",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": [
+            "E-2a5337478b2342a114ca50fc"
+          ]
+        },
+        {
+          "source_id": "S-fbaa23155827996a2fc34e8e",
+          "target_id": "S-d2e12b32e348353d6d0d8876",
+          "kind": "next",
+          "context_id": "C-789eb9ce5c483a318a2ee9ce",
+          "evidence_ids": [
+            "E-19aa03f846cb9ae2f2d1e5ab"
+          ]
+        }
+      ]
+    }
+  }
+}

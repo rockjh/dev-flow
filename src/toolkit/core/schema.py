@@ -9,10 +9,11 @@ from copy import deepcopy
 from typing import Any
 
 
-BRU_API_SCHEMA_VERSION = "7"
-BIZ_FLOW_SCHEMA_VERSION = "6"
-E2E_GATE_SCHEMA_VERSION = "11"
-SEQUENCE_SCHEMA_VERSION = "4"
+PYTHON_API_SCHEMA_VERSION = "8"
+BIZ_FLOW_SCHEMA_VERSION = "12"
+E2E_GATE_SCHEMA_VERSION = "12"
+SEQUENCE_SCHEMA_VERSION = "7"
+ARCHITECTURE_SCHEMA_VERSION = "2"
 E2E_RUNTIME_CLASSIFICATIONS = (
     "protocol_available",
     "service_not_found",
@@ -42,6 +43,7 @@ E2E_CONTROL_NAMES = (
     "database_read",
     "database_control",
     "observability",
+    "component_controls",
 )
 E2E_CONTROL_STATUSES = ("usable", "unusable", "not_found", "not_applicable")
 E2E_CANDIDATE_STATUSES = ("usable", "unusable", "not_found")
@@ -64,6 +66,7 @@ E2E_CANDIDATE_KINDS = (
     "existing_test_data",
     "database_read",
     "observability",
+    "component_controls",
 )
 E2E_ORDERED_GATES = (
     "workspace_inventory",
@@ -90,169 +93,20 @@ E2E_RUN_STAGES = (
 
 
 COMMAND_SCHEMAS: dict[str, dict[str, Any]] = {
-    "bru-api.init": {
-        "options": {"--qa-root": "path"}
-    },
-    "bru-api.understand": {
-        "options": {
-            "--qa-root": "path", "--openapi": "path",
-        }
-    },
-    "bru-api.generate": {
-        "options": {
-            "--qa-root": "path",
-            "--openapi": "path",
-            "--module-map": "path",
-            "--incremental": "boolean",
-            "--no-seed-cases": "boolean",
-            "--source-root": "path[]",
-            "--coverage-profile": ["contract-draft", "full-matrix"],
-            "--base-url": "loopback-url[]",
-            "--port": "integer[]",
-            "--path": "string[]",
-            "--timeout": "number",
-        }
-    },
-    "bru-api.materialize": {
-        "options": {"--qa-root": "path", "--module": "string", "--check": "boolean"}
-    },
-    "bru-api.check": {
-        "options": {
-            "--qa-root": "path",
-            "--all": "boolean",
-            "--module": "string",
-            "--results": "path",
-            "--preflight-results": "path",
-            "--write-status": "boolean",
-        },
-        "one_of": ["--all", "--module"],
-    },
-    "bru-api.preflight": {
-        "options": {
-            "--qa-root": "path",
-            "--public-path": "string",
-            "--public-method": "string",
-            "--public-status": "http-status-range",
-            "--require-public-route": "boolean",
-            "--admin-path": "string",
-            "--admin-method": "string",
-            "--admin-status": "http-status-range",
-            "--admin-code": "string",
-            "--require-admin-baseline": "boolean",
-            "--openapi": "path",
-            "--expected-openapi-sha256": "sha256",
-            "--execution-config": "path",
-            "--env-file": "path",
-            "--require-env": "string[]",
-            "--fixture": "path[]",
-            "--timeout": "number",
-            "--bruno-cli": "path-or-command",
-            "--cli-timeout": "number",
-        }
-    },
-    "bru-api.run": {
-        "options": {
-            "--qa-root": "path",
-            "--module": "string",
-            "--bruno-cli": "path-or-command",
-            "--cli-timeout": "number",
-            "--write-mock-data": "boolean",
-            "--clean-mock-data": "boolean",
-        }
-    },
-    "bru-api.mock-data-generate": {
-        "options": {
-            "--qa-root": "path", "--module": "string[]", "--run-id": "string", "--allow-write": "boolean",
-        }
-    },
-    "bru-api.mock-data-clean": {
-        "options": {
-            "--qa-root": "path", "--module": "string[]", "--run-id": "string", "--allow-cleanup": "boolean",
-        }
-    },
-    "bru-api.reconcile": {
-        "options": {
-            "--qa-root": "path",
-            "--all": "boolean",
-            "--module": "string",
-            "--results": "path",
-            "--preflight-results": "path",
-            "--write-status": "boolean",
-        },
-        "one_of": ["--all", "--module"],
-        "required": ["--results", "--preflight-results"],
-    },
-    "bru-api.worker-start": {"options": {"--qa-root": "path", "--module": "string[]", "--delegate": "boolean",
-        "--execution-mode": ["native", "serial"], "--execution-approval": "string",
-        "--stage": ["generation", "materialization", "pre-execution", "post-execution"]}, "required": ["--module"]},
-    "bru-api.worker-check": {
-        "options": {
-            "--qa-root": "path",
-            "--module": "string",
-            "--run-id": "uuid-hex", "--receipt": "path",
-            "--stage": ["generation", "materialization", "pre-execution", "post-execution"],
-        },
-        "required": ["--module"],
-    },
-    "bru-api.scripts": {
-        "arguments": {"action": ["status", "version-init", "version-check", "version-complete"]},
-        "options": {
-            "--qa-root": "path",
-            "--business-repo": "path",
-            "--phase": ["before-generate", "before-execute"],
-            "--completion-report": "path",
-            "--tests-adapted": "boolean",
-            "--rules": "path",
-        },
-    },
-    "e2e.init": {
-        "options": {
-            "--project": "path", "--design-root": "path[]", "--design-file": "path[]",
-            "--openapi-root": "path[]", "--openapi-file": "path[]", "--runtime-url": "url[]", "--protocol-url": "url[]",
-            "--requirement": "string[]", "--requirement-source": ["user", "design", "biz-flow"], "--biz-flow-ref": "string[]", "--confirm": "boolean", "--reject": "boolean", "--confirmation-summary": "string",
-        }
-    },
-    "e2e.discover": {
-        "options": {
-            "--project": "path", "--design-root": "path[]", "--design-file": "path[]",
-            "--openapi-root": "path[]", "--openapi-file": "path[]", "--runtime-url": "url[]", "--protocol-url": "url[]",
-        }
-    },
-    "e2e.generate": {
-        "options": {
-            "--project": "path", "--design-root": "path[]", "--design-file": "path[]",
-            "--openapi-root": "path[]", "--openapi-file": "path[]", "--runtime-url": "url[]", "--protocol-url": "url[]",
-        }
-    },
-    "e2e.check": {
-        "options": {
-            "--project": "path",
-            "--gate": [*E2E_ORDERED_GATES, "discovery", "contracts", "static", "all"],
-            "--scenario": "string",
-        },
-        "required": ["--gate"],
-    },
-    "e2e.source-status": {"options": {"--project": "path", "--scenario": "string"}},
-    "e2e.run": {
-        "options": {
-            "--project": "path",
-            "--scenario": "string",
-            "--static-only": "boolean",
-            "pytest_args": "restricted-string[]",
-        }
-    },
     "biz-flow.init": {"options": {"--project": "path", "--docs-root": "path"}},
     "biz-flow.discover": {
-        "options": {"--project": "path", "--docs-root": "path", "--commit": "string"}
+        "options": {"--project": "path", "--docs-root": "path", "--commit": "string", "--refresh": "boolean"}
     },
     "biz-flow.check": {
         "options": {"--project": "path", "--docs-root": "path", "--commit": "string", "--run-id": "string", "--stage": ["entries", "flows"]}
     },
     "biz-flow.verify": {"options": {"--project": "path", "--docs-root": "path", "--run-id": "string"}},
-    "biz-flow.prepare": {"options": {"--commit": "string", "--project": "path", "--docs-root": "path", "--module": "string", "--purpose": "string", "--confirm": "boolean", "--resume": "string"}},
+    "biz-flow.prepare": {"options": {"--commit": "string", "--project": "path", "--docs-root": "path", "--module": "string", "--purpose": "string", "--confirm": "boolean", "--resume": "string", "--dependency-sources": "path"}},
     "biz-flow.collect": {"options": {"--project": "path", "--docs-root": "path", "--run-id": "string", "--results": "path"}},
+    "biz-flow.inspect": {"options": {"--project": "path", "--docs-root": "path", "--run-id": "string", "--entry": "string", "--module": "string", "--section": ["summary", "facts", "gaps", "sources", "results", "impact"], "--offset": "integer", "--limit": "integer", "--validate-result": "path"}},
     "biz-flow.accept": {"options": {"--project": "path", "--docs-root": "path", "--run-id": "string"}},
     "biz-flow.clean": {"options": {"--run-id": "string", "--all": "boolean"}},
+    "biz-flow.review-changes": {"options": {"--project": "path", "--commit": "string", "--run-id": "string"}},
 }
 
 
@@ -398,6 +252,22 @@ def _control_schema(name: str) -> dict[str, Any]:
                 "recovery": STRING_LIST,
             }
         )
+    if name == "component_controls":
+        properties["operations"] = _array(
+            _object(
+                {
+                    "id": NONEMPTY_STRING,
+                    "action": {"type": "string", "enum": ["observe", "prepare", "cleanup"]},
+                    "source": NONEMPTY_STRING,
+                    "resource": NONEMPTY_STRING,
+                    "step_id": NONEMPTY_STRING,
+                    "side_effect": {"type": "string", "enum": ["read", "write"]},
+                    "data_ref": NONEMPTY_STRING,
+                }
+            )
+        )
+        # 非可用控制可以省略 operations；可用控制由 contracts 强制非空。
+        return _object(properties, tuple(key for key in properties if key != "operations"))
     return _object(properties)
 
 
@@ -452,7 +322,7 @@ SCENARIO_DOCUMENT_SCHEMA = _object(
             {
                 "mode": {"type": "string", "enum": list(E2E_GENERATION_MODES)},
                 "owner": NONEMPTY_STRING,
-                "write_scope": {"type": "string", "pattern": "^scenarios/[^/]+$"},
+                "write_scope": {"type": "string", "pattern": "^qa/e2e/scenarios/[^/]+$"},
                 "degradation_reason": {"type": ["string", "null"]},
                 "host_task": _object({"run_id": NONEMPTY_STRING, "task_id": NONEMPTY_STRING}),
                 "serial_approval": _object({"reference": NONEMPTY_STRING, "scope": NONEMPTY_STRING}),
@@ -596,8 +466,8 @@ SCENARIO_DOCUMENT_SCHEMA = _object(
 
 SCENARIO_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.scenario",
-    "path": "scenarios/<scenario>/场景定义.yaml",
+    "contract": "python-api.e2e.scenario",
+    "path": "qa/e2e/scenarios/<scenario>/场景定义.yaml",
     "required": list(SCENARIO_REQUIRED),
     "status": list(E2E_SCENARIO_STATUSES),
     "generation_mode": list(E2E_GENERATION_MODES),
@@ -608,7 +478,7 @@ SCENARIO_SCHEMA: dict[str, Any] = {
     "candidate_status": list(E2E_CANDIDATE_STATUSES),
     "document": SCENARIO_DOCUMENT_SCHEMA,
     "required_sibling_artifacts": ["业务数据.json", "业务流程图.md", "test_<scenario>.py"],
-    "machine_gate": "devflow e2e check --gate contracts",
+    "machine_gate": "devflow python-api e2e-check --gate contracts",
 }
 
 
@@ -839,18 +709,18 @@ WORKSPACE_DOCUMENT_SCHEMA = _object(
 
 WORKSPACE_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.workspace",
-    "path": "analysis/workspace.yaml",
+    "contract": "python-api.e2e.workspace",
+    "path": "qa/e2e/analysis/workspace.yaml",
     "document": WORKSPACE_DOCUMENT_SCHEMA,
-    "machine_gate": "devflow e2e check --gate discovery",
+    "machine_gate": "devflow python-api e2e-check --gate discovery",
 }
 
 
 CONFIG_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.config",
+    "contract": "python-api.e2e.config",
     "files": {
-        "configuration/config.yaml": _object(
+        "qa/e2e/configuration/config.yaml": _object(
             {
                 "active_environment": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
                 "defaults": _object(
@@ -873,7 +743,7 @@ CONFIG_SCHEMA: dict[str, Any] = {
                 ),
             }
         ),
-        "configuration/environments/<active_environment>.yaml": _object(
+        "qa/e2e/configuration/environments/<active_environment>.yaml": _object(
             {
                 "services": {"type": "object", "additionalProperties": {"type": "object"}},
                 "components": {"type": "object", "additionalProperties": {"type": "object"}},
@@ -887,20 +757,21 @@ CONFIG_SCHEMA: dict[str, Any] = {
             },
             additional=True,
         ),
-        "scenarios/<scenario>/业务数据.json": {
+        "qa/e2e/scenarios/<scenario>/业务数据.json": {
             "type": "object",
             "additionalProperties": {"type": "object"},
             "description": "Top-level keys are exact environment names; data_ref resolves only inside the active environment.",
         },
     },
     "runtime_authorization": {
-        "environment": "E2E_CONTROL_ENVIRONMENT",
-        "database_control": ["E2E_ENABLE_DATABASE_CONTROL", "E2E_CONTROL_AUTHORIZATION_REF"],
-        "mutable_configuration": ["E2E_ENABLE_MUTABLE_CONFIGURATION", "E2E_MUTABLE_CONFIGURATION_AUTHORIZATION_REF"],
-        "message_publish": ["E2E_ENABLE_MESSAGE_PUBLISH", "E2E_MESSAGE_PUBLISH_AUTHORIZATION_REF"],
-        "other_dangerous_control": ["E2E_ENABLE_DANGEROUS_CONTROL", "E2E_DANGEROUS_CONTROL_AUTHORIZATION_REF"],
+        "environment": "PYTHON_API_E2E_CONTROL_ENVIRONMENT",
+        "database_control": ["PYTHON_API_E2E_ENABLE_DATABASE_CONTROL", "PYTHON_API_E2E_CONTROL_AUTHORIZATION_REF"],
+        "mutable_configuration": ["PYTHON_API_E2E_ENABLE_MUTABLE_CONFIGURATION", "PYTHON_API_E2E_MUTABLE_CONFIGURATION_AUTHORIZATION_REF"],
+        "message_publish": ["PYTHON_API_E2E_ENABLE_MESSAGE_PUBLISH", "PYTHON_API_E2E_MESSAGE_PUBLISH_AUTHORIZATION_REF"],
+        "other_dangerous_control": ["PYTHON_API_E2E_ENABLE_DANGEROUS_CONTROL", "PYTHON_API_E2E_DANGEROUS_CONTROL_AUTHORIZATION_REF"],
+        "component_controls": ["PYTHON_API_E2E_ENABLE_COMPONENT_CONTROLS", "PYTHON_API_E2E_COMPONENT_CONTROL_AUTHORIZATION_REF"],
     },
-    "machine_gate": "devflow e2e check --gate static",
+    "machine_gate": "devflow python-api e2e-check --gate static",
 }
 
 
@@ -913,6 +784,20 @@ CONTROL_EVENT_SCHEMA = _object(
         "step_id": NONEMPTY_STRING,
         "protocol_ref": NONEMPTY_STRING,
         "protocol_path": {"type": ["string", "null"]},
+        "component_action": NONEMPTY_STRING,
+        "status": NONEMPTY_STRING,
+        "source": NONEMPTY_STRING,
+        "resource": NONEMPTY_STRING,
+        "driver": NONEMPTY_STRING,
+        "resource_ref": {"type": "string"},
+        "elapsed_ms": {"type": "number"},
+        "attempts": {"type": "integer"},
+        "timeout_seconds": {"type": "number"},
+        "interval_seconds": {"type": "number"},
+        "error_type": {"type": "string"},
+        "restoration": {"type": "string"},
+        "observed_range": {"type": "object", "additionalProperties": True},
+        "retention": {"type": "string"},
     },
     ("control_kind", "action", "correlation_ref", "side_effect"),
 )
@@ -929,11 +814,32 @@ ENDPOINT_EVENT_SCHEMA = _object(
         "protocol_path": {"type": ["string", "null"]},
     }
 )
+COMPONENT_CONTROL_EVENT_SCHEMA = _object(
+    {
+        "action": NONEMPTY_STRING,
+        "status": {"type": "string", "enum": ["started", "passed", "failed", "not_applicable"]},
+        "source": NONEMPTY_STRING,
+        "resource": NONEMPTY_STRING,
+        "driver": {"type": "string", "enum": ["mysql", "redis", "elasticsearch", "kafka", "sqlite"]},
+        "step_id": NONEMPTY_STRING,
+        "resource_ref": {"type": "string"},
+        "elapsed_ms": {"type": "number"},
+        "attempts": {"type": "integer"},
+        "timeout_seconds": {"type": "number"},
+        "interval_seconds": {"type": "number"},
+        "error_type": {"type": "string"},
+        "restoration": {"type": "string"},
+        "observed_range": {"type": "object", "additionalProperties": True},
+        "retention": {"type": "string"},
+    },
+    ("action", "status", "source", "resource", "driver"),
+)
 RESTORATION_EVENT_SCHEMA = _object(
     {
         "status": {"type": "string", "enum": ["passed", "failed"]},
         "resources": STRING_LIST,
         "error": NONEMPTY_STRING,
+        "not_applicable": STRING_LIST,
     },
     ("status", "resources"),
 )
@@ -1005,6 +911,10 @@ REPORT_SCENARIO_SCHEMA = _object(
     }
 )
 
+REPORT_SCENARIO_SCHEMA["properties"]["component_controls"] = _array(COMPONENT_CONTROL_EVENT_SCHEMA)
+if "component_controls" in REPORT_SCENARIO_SCHEMA["required"]:
+    REPORT_SCENARIO_SCHEMA["required"].remove("component_controls")
+
 REPORT_DESIGN_SCHEMA = _object({
     "documents": _array(_object({
         "path": NONEMPTY_STRING, "sha256": NONEMPTY_STRING,
@@ -1044,8 +954,8 @@ REPORT_DIFFERENCE_SCHEMA = _object({
 
 REPORT_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.report",
-    "path": "artifacts/e2e-run.json",
+    "contract": "python-api.e2e.report",
+    "path": "qa/e2e/artifacts/e2e-run.json",
     "gate_order": list(E2E_RUN_STAGES),
     "stage_status": ["N/A", "passed", "failed"],
     "document": _object(
@@ -1113,315 +1023,6 @@ REPORT_SCHEMA: dict[str, Any] = {
             "evidence_diagnostics": STRING_LIST,
         }
     ),
-}
-
-BRU_API_EVIDENCE_SCHEMA = _object({
-    "source_kind": {"type": "string", "enum": ["design", "openapi", "config", "fixture", "support-source"]},
-    "file": NONEMPTY_STRING,
-    "symbol": NONEMPTY_STRING,
-    "line": {"type": "integer", "minimum": 1},
-    "endpoint_scope": NONEMPTY_STRING_LIST,
-    "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
-    "quote": {"type": "string"},
-    "evidence_level": {"type": "string", "enum": ["explicit", "derived", "unknown"]},
-}, ("source_kind", "file", "symbol", "line", "endpoint_scope", "confidence"))
-BRU_API_DESIGN_DOCUMENT_SCHEMA = _object({
-    "path": NONEMPTY_STRING,
-    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "sections": {"type": "integer", "minimum": 0},
-    "understanding": {"type": "string", "enum": ["marker", "semantic", "unknown"]},
-    "semantic_rules": {"type": "integer", "minimum": 0},
-    "parser_gap": {"type": "boolean"},
-    "marker_operations": STRING_LIST,
-    "semantic_operations": STRING_LIST,
-    "semantic_only_operations": STRING_LIST,
-    "design_version": {"type": ["string", "null"]},
-}, ("path", "sha256", "sections", "semantic_rules", "parser_gap"))
-BRU_API_FLOW_STEP_SCHEMA = _object({
-    "rule_id": NONEMPTY_STRING,
-    "operation": NONEMPTY_STRING,
-    "capture": NONEMPTY_STRING_LIST,
-    "capture_paths": {
-        "type": "object",
-        "minProperties": 1,
-        "additionalProperties": NONEMPTY_STRING,
-    },
-    "uses": NONEMPTY_STRING_LIST,
-    "assert_absent": {},
-    "business_assertions": _array({"type": "object", "additionalProperties": True}),
-}, ("rule_id", "operation", "business_assertions"))
-BRU_API_FLOW_SCHEMA = _object({
-    "id": NONEMPTY_STRING,
-    "mode": {"const": "sequential"},
-    "source": {"const": "design"},
-    "design_rule_ids": NONEMPTY_STRING_LIST,
-    "steps": _array(BRU_API_FLOW_STEP_SCHEMA, minimum=2),
-    "business_assertions": _array({"type": "object", "additionalProperties": True}),
-    "data_transfer": _array({"type": "object", "additionalProperties": True}),
-    "final_status": {"type": "string"},
-    "cleanup": NONEMPTY_STRING,
-}, ("id", "mode", "source", "design_rule_ids", "steps", "business_assertions", "data_transfer", "final_status"))
-BRU_API_DESIGN_RULE_SCHEMA = _object(
-    {
-        "id": NONEMPTY_STRING,
-        "method": NONEMPTY_STRING,
-        "path": NONEMPTY_STRING,
-        "title": NONEMPTY_STRING,
-        "content": {"type": "string"},
-        "scenario": {"type": "string", "enum": [
-            "success", "authentication", "authorization", "query", "business_error", "safety",
-        ]},
-        "condition": {"type": "string"},
-        "business_codes": {"type": "array", "items": {}},
-        "http_statuses": _array({"type": "integer", "minimum": 100, "maximum": 599}),
-        "states": STRING_LIST,
-        "transitions": STRING_LIST,
-        "side_effects": STRING_LIST,
-        "negative_constraints": STRING_LIST,
-        "idempotency": STRING_LIST,
-        "retries": STRING_LIST,
-        "concurrency": STRING_LIST,
-        "external_failures": STRING_LIST,
-        "async": {"type": "boolean"},
-        "acceptance_statuses": STRING_LIST,
-        "final_statuses": STRING_LIST,
-        "assertions": _array(_object({
-            "path": NONEMPTY_STRING, "equals": {}, "exists": {"type": "boolean"},
-            "is_null": {"type": "boolean"}, "contains": {}, "matches": {"type": "string"},
-        }, ("path",))),
-        "candidate_assertions": _array({"type": "object", "additionalProperties": True}),
-        "request": {"type": ["object", "null"], "additionalProperties": True},
-        "request_declared": {"type": "boolean"},
-        "marker_errors": STRING_LIST,
-        "section_line": {"type": "integer", "minimum": 1},
-        "section_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "evidence": BRU_API_EVIDENCE_SCHEMA,
-        "endpoint_id": {"type": ["string", "null"]},
-        "evidence_level": {"type": "string", "enum": ["explicit", "derived", "unknown"]},
-        "derivation": {"type": "string"},
-        "understanding": {"type": "object", "additionalProperties": True},
-        "mapping_category": {"type": "string", "enum": [
-            "exact", "parameter_alias", "semantic_candidate", "design_without_openapi", "multiple_candidates",
-        ]},
-        "matched_operation": {"type": ["string", "null"]},
-        "parameter_aliases": {"type": "object", "additionalProperties": {"type": "string"}},
-        "manual_confirmation": _object({
-            "required": {"const": True},
-            "reasons": NONEMPTY_STRING_LIST,
-            "related_interface": NONEMPTY_STRING,
-            "business_rule": NONEMPTY_STRING,
-            "design_quote": NONEMPTY_STRING,
-            "current_derivation": NONEMPTY_STRING,
-            "ambiguity": NONEMPTY_STRING,
-            "impact": NONEMPTY_STRING,
-            "options": NONEMPTY_STRING_LIST,
-        }, ("required", "reasons")),
-    },
-    (
-        "id", "method", "path", "title", "content", "scenario", "condition", "business_codes",
-        "http_statuses", "states", "transitions", "side_effects", "idempotency", "retries",
-        "concurrency", "external_failures", "async", "acceptance_statuses", "final_statuses", "negative_constraints",
-        "assertions", "request", "request_declared", "marker_errors", "section_line", "section_sha256",
-        "evidence", "endpoint_id",
-        "evidence_level", "derivation", "understanding", "mapping_category", "matched_operation", "parameter_aliases",
-        "candidate_assertions",
-    ),
-)
-BRU_API_DESIGN_RULES_SCHEMA: dict[str, Any] = {
-    "schema_version": BRU_API_SCHEMA_VERSION,
-    "contract": "bru-api.design-rules",
-    "path": "qa/constraints/design-rules.yaml",
-    "document": _object({
-        "version": {"const": 1},
-        "source": {"const": "design"},
-        "documents": _array(BRU_API_DESIGN_DOCUMENT_SCHEMA),
-        "parser_diagnostics": _array({"type": "object", "additionalProperties": True}),
-        "rules": _array(BRU_API_DESIGN_RULE_SCHEMA),
-        "flows": _array(BRU_API_FLOW_SCHEMA),
-        "flow_candidates": _array({"type": "object", "additionalProperties": True}),
-        "exclusions": _array({"type": "object", "additionalProperties": True}),
-        "manual_confirmations": _array(_object({
-            "rule_id": NONEMPTY_STRING,
-            "reasons": NONEMPTY_STRING_LIST,
-            "evidence": BRU_API_EVIDENCE_SCHEMA,
-            "related_interface": NONEMPTY_STRING,
-            "business_rule": NONEMPTY_STRING,
-            "design_quote": NONEMPTY_STRING,
-            "current_derivation": NONEMPTY_STRING,
-            "ambiguity": NONEMPTY_STRING,
-            "impact": NONEMPTY_STRING,
-            "options": NONEMPTY_STRING_LIST,
-        }, ("rule_id", "reasons", "evidence", "related_interface", "business_rule", "design_quote", "current_derivation", "ambiguity", "impact", "options"))),
-        "coverage": _object({
-            "openapi_endpoints": {"type": "integer", "minimum": 0},
-            "documented_endpoints": {"type": "integer", "minimum": 0},
-            "excluded_endpoints": {"type": "integer", "minimum": 0},
-            "mapped_endpoints": {"type": "integer", "minimum": 0},
-        }, ("openapi_endpoints", "documented_endpoints", "excluded_endpoints")),
-        "understanding": _array(_object({
-            "rule_id": NONEMPTY_STRING,
-            "business_name": NONEMPTY_STRING,
-            "design_source": BRU_API_EVIDENCE_SCHEMA,
-            "design_summary": {"type": "string"},
-            "candidate_http_method": {"type": ["string", "null"]},
-            "candidate_url_path": {"type": ["string", "null"]},
-            "matched_openapi_operation": {"type": ["string", "null"]},
-            "preconditions": {"type": "array", "items": {}},
-            "request_meaning": {"type": "array", "items": {}},
-            "success_result": {"type": "array", "items": {}},
-            "state_changes": {"type": "array", "items": {}},
-            "business_errors": {"type": "array", "items": {}},
-            "side_effects": {"type": "array", "items": {}},
-            "idempotency": {"type": "array", "items": {}},
-            "retries": {"type": "array", "items": {}},
-            "concurrency": {"type": "array", "items": {}},
-            "async": {"type": "array", "items": {}},
-            "consistency": {"type": "array", "items": {}},
-            "negative_constraints": {"type": "array", "items": {}},
-            "candidate_assertions": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
-            "evidence_level": {"type": "string", "enum": ["explicit", "derived", "unknown"]},
-            "derivation": {"type": "string"},
-            "unknown": STRING_LIST,
-            "can_generate": {"type": "boolean"},
-        }, (
-            "rule_id", "business_name", "design_source", "design_summary", "candidate_http_method",
-            "candidate_url_path", "matched_openapi_operation", "preconditions", "request_meaning",
-            "success_result", "state_changes", "business_errors", "side_effects", "idempotency", "retries",
-            "concurrency", "async", "consistency", "negative_constraints", "candidate_assertions",
-            "evidence_level", "derivation", "unknown", "can_generate",
-        ))),
-        "mapping": _object({
-            "items": _array(_object({
-                "rule_id": {"type": ["string", "null"]},
-                "category": {"type": "string", "enum": ["exact", "parameter_alias", "semantic_candidate", "design_without_openapi", "openapi_without_design", "multiple_candidates"]},
-                "design_operation": {"type": ["string", "null"]},
-                "openapi_operation": {"type": ["string", "null"]},
-                "endpoint_id": {"type": ["string", "null"]},
-                "parameter_aliases": {"type": "object", "additionalProperties": {"type": "string"}},
-                "candidates": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
-                "note": {"type": "string"},
-            }, ("category", "design_operation", "openapi_operation", "endpoint_id", "parameter_aliases"))),
-            "counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
-        }, ("items", "counts")),
-        "understanding_status": {"type": "string", "enum": ["incomplete", "blocked", "complete"]},
-        "design_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "openapi_fingerprint": {"type": "string"},
-    }, ("version", "source", "documents", "parser_diagnostics", "rules", "flows", "flow_candidates", "exclusions", "manual_confirmations", "coverage", "understanding", "mapping", "understanding_status", "design_fingerprint", "openapi_fingerprint")),
-}
-BRU_API_DESIGN_REPORT_SCHEMA: dict[str, Any] = {
-    "schema_version": BRU_API_SCHEMA_VERSION,
-    "contract": "bru-api.design-generation-report",
-    "path": "qa/reports/latest.md",
-    "document": _object({
-        "version": {"const": 1},
-        "source": {"const": "design"},
-        "status": {"type": "string", "enum": ["complete", "blocked", "failed"]},
-        "execution": {"type": "string"},
-        "matrix_path": NONEMPTY_STRING,
-        "formal_tests": _array({"type": "object", "additionalProperties": True}),
-        "protocol_tests": _array({"type": "object", "additionalProperties": True}),
-        "pending_cases": _array({"type": "object", "additionalProperties": True}),
-        "pending_confirmations": _array({"type": "object", "additionalProperties": True}),
-        "pending_flow_candidates": _array({"type": "object", "additionalProperties": True}),
-        "unsupported": _array({"type": "object", "additionalProperties": True}),
-        "uncovered_mapping": _array({"type": "object", "additionalProperties": True}),
-        "unexecuted": _array({"type": "object", "additionalProperties": True}),
-        "gate_failures": STRING_LIST,
-    }, (
-        "version", "source", "status", "execution", "matrix_path", "formal_tests", "protocol_tests",
-        "pending_cases", "pending_confirmations", "pending_flow_candidates", "unsupported",
-        "uncovered_mapping", "unexecuted", "gate_failures",
-    )),
-}
-BRU_API_LOGIC_SCHEMA: dict[str, Any] = {
-    "schema_version": BRU_API_SCHEMA_VERSION,
-    "contract": "bru-api.logic",
-    "path": "qa/contracts/modules/<module>/logic.yaml",
-    "document": _object({
-        "version": {"const": 1},
-        "module": NONEMPTY_STRING,
-        "swagger_tag": {"type": ["string", "null"]},
-        "logic": _array(_object({
-            "id": NONEMPTY_STRING,
-            "status": {"const": "confirmed"},
-            "source": {"const": "design"},
-            "endpoint_id": NONEMPTY_STRING,
-            "openapi_operation": NONEMPTY_STRING,
-            "source_symbol": NONEMPTY_STRING,
-            "condition": NONEMPTY_STRING,
-            "expected_http_status": {"type": ["integer", "null"]},
-            "expected_business_code": {},
-            "expected_state": {},
-            "transitions": STRING_LIST,
-            "side_effects": STRING_LIST,
-            "idempotency": STRING_LIST,
-            "retries": STRING_LIST,
-            "concurrency": STRING_LIST,
-            "external_failures": STRING_LIST,
-            "async": {"type": "boolean"},
-            "acceptance_status": {"type": ["string", "null"]},
-            "final_status": {"type": ["string", "null"]},
-            "design_rule_id": NONEMPTY_STRING,
-            "evidence_level": {"type": "string", "enum": ["explicit", "derived", "unknown"]},
-            "evidence_quote": {"type": "string"},
-            "derivation": {"type": "string"},
-            "business_assertions": _array({"type": "object", "additionalProperties": True}),
-            "evidence": _array(BRU_API_EVIDENCE_SCHEMA, minimum=1),
-            "case_ids": NONEMPTY_STRING_LIST,
-        }, (
-            "id", "status", "source", "endpoint_id", "openapi_operation", "source_symbol", "condition", "expected_http_status",
-            "expected_business_code", "expected_state", "transitions", "side_effects", "idempotency",
-            "retries", "concurrency", "external_failures", "async", "acceptance_status", "final_status",
-            "design_rule_id", "evidence_level", "evidence_quote", "derivation", "business_assertions", "evidence", "case_ids",
-        ))),
-    }, ("version", "module", "logic")),
-}
-BRU_API_VALUE_RESOLUTION_SCHEMA: dict[str, Any] = {
-    "schema_version": BRU_API_SCHEMA_VERSION,
-    "contract": "bru-api.value-resolution",
-    "path": "qa/contracts/modules/<module>/value-resolution.yaml",
-    "document": _object({
-        "version": {"const": 1},
-        "module": NONEMPTY_STRING,
-        "fields": _array(_object({
-            "endpoint_id": NONEMPTY_STRING,
-            "field_path": NONEMPTY_STRING,
-            "status": {"const": "resolved"},
-            "value": {},
-            "value_source": {"type": "string", "enum": ["config", "fixture", "support-source"]},
-            "evidence": BRU_API_EVIDENCE_SCHEMA,
-        })),
-    }),
-}
-BRU_API_VERSION_LOCK_SCHEMA: dict[str, Any] = {
-    "schema_version": BRU_API_SCHEMA_VERSION,
-    "contract": "bru-api.version-lock",
-    "path": "qa/contracts/bru-api-test-generator-version.json",
-    "document": _object({
-        "skill": {"const": "bru-api-test-generator"},
-        "skill_version": NONEMPTY_STRING,
-        "artifact_root": {"const": "qa/contracts"},
-        "version": {"const": 1},
-        "status": NONEMPTY_STRING,
-        "business": {"type": "object", "additionalProperties": True},
-        "openapi": _object({
-            "file": NONEMPTY_STRING,
-            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        }),
-        "design": _object({
-            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-            "documents": _array(_object({
-                "path": NONEMPTY_STRING,
-                "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-            })),
-            "rule_count": {"type": "integer", "minimum": 0},
-            "mapping_counts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
-            "unknown_count": {"type": "integer", "minimum": 0},
-            "understanding_status": {"type": "string", "enum": ["incomplete", "blocked", "complete"]},
-            "design_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-            "openapi_fingerprint": {"type": "string"},
-        }, ("sha256", "documents", "rule_count")),
-    }, ("skill", "skill_version", "artifact_root", "version", "status", "business")),
 }
 
 E2E_INPUT_DOCUMENT_SCHEMA = _object({
@@ -1524,8 +1125,8 @@ E2E_PROTOCOL_OPERATION_SCHEMA = _object({
 
 E2E_DESIGN_RULES_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.design-rules",
-    "path": "analysis/design-rules.yaml",
+    "contract": "python-api.e2e.design-rules",
+    "path": "qa/e2e/analysis/design-rules.yaml",
     "document": _object({
         "version": {"const": 1}, "source": {"const": "design"},
         "documents": _array(E2E_INPUT_DOCUMENT_SCHEMA, minimum=1),
@@ -1535,8 +1136,8 @@ E2E_DESIGN_RULES_SCHEMA: dict[str, Any] = {
 }
 E2E_PROTOCOL_RULES_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.protocol-rules",
-    "path": "analysis/protocol-rules.yaml",
+    "contract": "python-api.e2e.protocol-rules",
+    "path": "qa/e2e/analysis/protocol-rules.yaml",
     "document": _object({
         "version": {"const": 1}, "source": {"const": "protocol"},
         "documents": _array(E2E_INPUT_DOCUMENT_SCHEMA, minimum=1),
@@ -1568,8 +1169,8 @@ E2E_LOGIC_ITEM_SCHEMA = _object({
 ))
 E2E_LOGIC_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.logic",
-    "path": "analysis/logic.yaml",
+    "contract": "python-api.e2e.logic",
+    "path": "qa/e2e/analysis/logic.yaml",
     "document": _object({
         "version": {"const": 1}, "source": {"const": "design"},
         "logic": _array(E2E_LOGIC_ITEM_SCHEMA, minimum=1),
@@ -1585,8 +1186,8 @@ E2E_VALUE_ITEM_SCHEMA = _object({
 }, ("id", "source", "target", "value_ref"))
 E2E_VALUE_RESOLUTION_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.value-resolution",
-    "path": "configuration/value-resolution.yaml",
+    "contract": "python-api.e2e.value-resolution",
+    "path": "qa/e2e/configuration/value-resolution.yaml",
     "document": _object({
         "version": {"const": 1}, "source": {"const": "support-only"},
         "values": _array(E2E_VALUE_ITEM_SCHEMA),
@@ -1601,13 +1202,10 @@ E2E_INPUT_SUMMARY_SCHEMA = _object({
 }, ("documents", "sha256"))
 E2E_VERSION_LOCK_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.version-lock",
-    "path": "analysis/e2e-test-generator-version.json",
+    "contract": "python-api.e2e.version-lock",
+    "path": "qa/contracts/python-api-test-generator-version.json",
     "document": _object({
         "version": {"const": 1},
-        "skill": {"const": "e2e-test-generator"},
-        "skill_version": NONEMPTY_STRING,
-        "artifact_root": {"const": "analysis"},
         "document_baseline": _object({"git_commit": {"type": ["string", "null"]}}),
         "design": E2E_INPUT_SUMMARY_SCHEMA,
         "protocol": E2E_INPUT_SUMMARY_SCHEMA,
@@ -1624,14 +1222,14 @@ E2E_VERSION_LOCK_SCHEMA: dict[str, Any] = {
         }),
         "scenarios": _object({"data_sha256": NONEMPTY_STRING, "cleanup_sha256": NONEMPTY_STRING}),
     }, (
-        "version", "skill", "skill_version", "artifact_root", "document_baseline",
+        "version", "document_baseline",
         "design", "protocol", "source", "support", "scenario_generation", "changes", "scenarios",
     )),
 }
 E2E_SCENARIO_PLAN_SCHEMA: dict[str, Any] = {
     "schema_version": E2E_GATE_SCHEMA_VERSION,
-    "contract": "e2e.scenario-plan",
-    "path": "analysis/scenario-plan.yaml",
+    "contract": "python-api.e2e.scenario-plan",
+    "path": "qa/e2e/analysis/scenario-plan.yaml",
     "document": _object({
         "version": {"const": 1}, "source": {"const": "design"},
         "scenarios": _array(_object({
@@ -1657,6 +1255,39 @@ BIZ_FLOW_PROOF_SCHEMA = _object({
     "line": {"type": "integer", "minimum": 1}, "end_line": {"type": "integer", "minimum": 1},
     "content_hash": BIZ_FLOW_HASH_SCHEMA, "declaration_id": NONEMPTY_STRING,
 })
+BIZ_FLOW_SOURCE_ID_SCHEMA = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}
+# 独立结构校验允许尚未填齐的分析；当前协议验收必须显式绑定来源 ID（包括 project）。
+BIZ_FLOW_ANALYSIS_PROOF_SCHEMA = _object({
+    **BIZ_FLOW_PROOF_SCHEMA["properties"],
+    "source_id": {**BIZ_FLOW_SOURCE_ID_SCHEMA, "description": "当前协议入口验收必填；主仓使用 project。"},
+}, tuple(BIZ_FLOW_PROOF_SCHEMA["required"]))
+_BIZ_FLOW_DEPENDENCY_FIELDS = {
+    "source_id": BIZ_FLOW_SOURCE_ID_SCHEMA, "identity": NONEMPTY_STRING,
+    "version": NONEMPTY_STRING, "locator": NONEMPTY_STRING,
+    "binding_refs": _array(_object(BIZ_FLOW_ANALYSIS_PROOF_SCHEMA["properties"]), minimum=1, unique=True),
+}
+BIZ_FLOW_DEPENDENCY_SOURCE_INPUT_SCHEMA = {"oneOf": [
+    _object({
+        **_BIZ_FLOW_DEPENDENCY_FIELDS,
+        "kind": {"const": "git"},
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"},
+        "release_ref": NONEMPTY_STRING,
+        "release_proofs": {**_array(_object(BIZ_FLOW_ANALYSIS_PROOF_SCHEMA["properties"]), minimum=1, unique=True),
+            "description": "上游固定证据未直接绑定身份、版本及提交时，需提供依赖自身的固定发布对应证明。"},
+    }, (*_BIZ_FLOW_DEPENDENCY_FIELDS, "kind", "revision")),
+    _object({
+        **_BIZ_FLOW_DEPENDENCY_FIELDS,
+        "kind": {"const": "archive"}, "revision": BIZ_FLOW_HASH_SCHEMA,
+    }),
+]}
+BIZ_FLOW_DEPENDENCY_INPUT_SCHEMA = _array(BIZ_FLOW_DEPENDENCY_SOURCE_INPUT_SCHEMA)
+# files 由 prepare 对固定来源的实际字节计算，输入契约不允许提交者自报文件摘要。
+BIZ_FLOW_DEPENDENCY_SOURCE_SCHEMA = {"oneOf": [
+    _object({**branch["properties"], "files": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA}},
+            (*branch["required"], "files"))
+    for branch in BIZ_FLOW_DEPENDENCY_SOURCE_INPUT_SCHEMA["oneOf"]
+]}
+BIZ_FLOW_DEPENDENCY_SOURCES_SCHEMA = _array(BIZ_FLOW_DEPENDENCY_SOURCE_SCHEMA)
 BIZ_FLOW_FACT_SCHEMA = _object({
     "fact_id": NONEMPTY_STRING, "type": NONEMPTY_STRING, "context_id": NONEMPTY_STRING,
     "phase": {"enum": ["entry", "background"]}, "conditions": _array(NONEMPTY_STRING),
@@ -1676,6 +1307,7 @@ BIZ_FLOW_OUTCOME_SCHEMA = _object({
 })
 BIZ_FLOW_GAP_SCHEMA = _object({
     "finding_id": NONEMPTY_STRING, "code": NONEMPTY_STRING, "critical": {"type": "boolean"},
+    "disposition": {"enum": ["agent_assessable", "fact_rebuild_required"]},
     "target_id": NONEMPTY_STRING, "question": NONEMPTY_STRING,
     "evidence_refs": _array(NONEMPTY_STRING, minimum=1), "candidates": _array(NONEMPTY_STRING),
     "controls": _array(NONEMPTY_STRING),
@@ -1688,7 +1320,7 @@ BIZ_FLOW_ENTRY_FACTS_SCHEMA = _object({
         "source_evidence": BIZ_FLOW_SOURCE_EVIDENCE_SCHEMA}),
     "participants": _array(_object({"participant_id": NONEMPTY_STRING, "identity": NONEMPTY_STRING,
         "evidence_refs": _array(NONEMPTY_STRING, minimum=1),
-        "role": {"enum": ["caller", "service", "storage", "external", "executor"]}})),
+        "role": {"enum": ["caller", "service", "middleware", "storage", "external", "executor"]}})),
     "sources": _array(BIZ_FLOW_PROOF_SCHEMA),
     **{k: _array(BIZ_FLOW_FACT_SCHEMA) for k in ("calls", "branches", "persistence_actions", "effects", "outcomes")},
     "outcomes": _array(BIZ_FLOW_OUTCOME_SCHEMA),
@@ -1701,6 +1333,7 @@ BIZ_FLOW_ENTRY_FACTS_SCHEMA = _object({
     })),
     "gaps": _array(BIZ_FLOW_GAP_SCHEMA),
     "coverage": _object({"scope": {"const": "selected-entry-reachable"}, "complete": {"type": "boolean"},
+        "assessment_required": {"type": "boolean"},
         "persistence": {"enum": ["proven", "none_in_verified_scope", "unknown"]}, "limitations": _array(NONEMPTY_STRING)}),
 })
 BIZ_FLOW_ANNOTATION_SCHEMA = _object({
@@ -1719,10 +1352,118 @@ BIZ_FLOW_RESOLUTION_SCHEMA = _object({
     "controls": _array(NONEMPTY_STRING, minimum=1), "unknowns": {"type": "array", "maxItems": 0},
     "explanation": {"type": "string", "minLength": 1, "maxLength": 200},
 })
+BIZ_FLOW_LIFELINE_SCHEMA = _object({
+    "alias": NONEMPTY_STRING, "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "kind": {"enum": ["caller", "component", "service", "middleware", "database", "storage", "external", "executor"]},
+    "label": {"type": "string", "minLength": 1, "maxLength": 60},
+    "evidence_refs": _array(NONEMPTY_STRING, minimum=1),
+}, ("alias", "name", "kind", "evidence_refs"))
+BIZ_FLOW_BUSINESS_ROW_SCHEMA = _object({
+    "condition": {"type": "string", "minLength": 1, "maxLength": 200},
+    "behavior": {"type": "string", "minLength": 1, "maxLength": 200},
+    "result": {"type": "string", "minLength": 1, "maxLength": 200},
+    # 只有业务分支进入阅读层表格；技术校验、空值/参数守卫、锁与基础设施
+    # 失败仍可作为证据行保留并参与覆盖对账，但不渲染给读者。
+    "visibility": {"enum": ["business", "technical"]},
+    "evidence_refs": _array(NONEMPTY_STRING, minimum=1),
+    "covers": _array({"type": "integer", "minimum": 0}),
+}, ("condition", "behavior", "result", "visibility", "evidence_refs"))
+BIZ_FLOW_GAP_ASSESSMENT_SCHEMA = _object({
+    "finding_ids": _array(NONEMPTY_STRING, minimum=1, unique=True),
+    "conclusion": {"enum": ["resolved", "boundary", "unresolved"]},
+    "explanation": {"type": "string", "minLength": 1, "maxLength": 200},
+    "evidence_refs": _array(NONEMPTY_STRING, minimum=1),
+    "delegation": _object({
+        "kind": {"enum": ["local", "external"]},
+        **{role: _array(NONEMPTY_STRING, minimum=1, unique=True)
+           for role in ("binding_refs", "target_refs", "outcome_refs")},
+    }),
+}, ("finding_ids", "conclusion", "explanation", "evidence_refs"))
+BIZ_FLOW_PRESENTATION_SECTION_SCHEMA = _object({
+    "diagram": {"type": "string", "minLength": 1},
+    "matrix": _array(BIZ_FLOW_BUSINESS_ROW_SCHEMA),
+    "evidence_refs": _array(NONEMPTY_STRING),
+}, ("diagram", "matrix"))
+BIZ_FLOW_SUBFLOW_SCHEMA = _object({
+    **BIZ_FLOW_PRESENTATION_SECTION_SCHEMA["properties"],
+    "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 60},
+    "purpose": {"type": "string", "minLength": 1, "maxLength": 200},
+    "input": {"type": "string", "minLength": 1, "maxLength": 200},
+    "outcome": {"type": "string", "minLength": 1, "maxLength": 200},
+    "failure": {"type": "string", "minLength": 1, "maxLength": 200},
+}, ("id", "title", "purpose", "diagram", "matrix"))
+BIZ_FLOW_PRESENTATION_SCHEMA = _object({
+    "decision": {"enum": ["single", "split"]},
+    "complexity": _object({
+        "participants": {"type": "integer", "minimum": 0}, "messages": {"type": "integer", "minimum": 0},
+        "branches": {"type": "integer", "minimum": 0}, "max_branch_depth": {"type": "integer", "minimum": 0},
+        "score": {"type": "integer", "minimum": 0},
+        "rationale": {"type": "string", "minLength": 1, "maxLength": 200},
+    }, ("participants", "messages", "branches", "max_branch_depth", "score")),
+    "overview": BIZ_FLOW_PRESENTATION_SECTION_SCHEMA,
+    "subflows": _array(BIZ_FLOW_SUBFLOW_SCHEMA),
+}, ("decision", "complexity", "overview", "subflows"))
+BIZ_FLOW_INTERACTION_COVERAGE_SCHEMA = _object({
+    "coverage_id": NONEMPTY_STRING,
+    "call_ids": STRING_LIST, "parent_ids": STRING_LIST,
+    "kind": {"enum": ["root", "local", "external", "interaction", "none", "unresolved"]},
+    "phase": {"enum": ["entry", "background"]},
+    "conditions": STRING_LIST, "binding_refs": STRING_LIST, "target_refs": STRING_LIST,
+    "explanation": NONEMPTY_STRING, "interaction_ids": STRING_LIST,
+})
+BIZ_FLOW_INTERACTION_SCHEMA = _object({
+    "interaction_id": NONEMPTY_STRING,
+    "kind": {"enum": ["persistence", "external", "handoff"]},
+    "operation": {"enum": ["read", "write", "call", "submit"]},
+    "resource_name": NONEMPTY_STRING, "resource_label": NONEMPTY_STRING, "boundary": NONEMPTY_STRING,
+    "phase": {"enum": ["entry", "background"]}, "conditions": STRING_LIST,
+    "evidence_refs": NONEMPTY_STRING_LIST, "fact_ids": STRING_LIST,
+    "outcome": NONEMPTY_STRING,
+})
+BIZ_FLOW_BUSINESS_FLOW_SCHEMA = _object({
+    "title": {"type": "string", "minLength": 1, "maxLength": 120},
+    "lifelines": _array(BIZ_FLOW_LIFELINE_SCHEMA),
+    "sources": _array(BIZ_FLOW_ANALYSIS_PROOF_SCHEMA),
+    "diagram": {"type": "string", "minLength": 1},
+    "matrix": _array(BIZ_FLOW_BUSINESS_ROW_SCHEMA),
+    "gap_assessments": _array(BIZ_FLOW_GAP_ASSESSMENT_SCHEMA),
+    "unknowns": _array({"type": "string", "minLength": 1}),
+    "presentation": BIZ_FLOW_PRESENTATION_SCHEMA,
+    "interaction_coverage": {**_array(BIZ_FLOW_INTERACTION_COVERAGE_SCHEMA),
+        "description": "当前协议入口验收必填，必须包含入口根节点并对账可达调用。"},
+    "interactions": {**_array(BIZ_FLOW_INTERACTION_SCHEMA),
+        "description": "当前协议入口验收必填，仅经完整核对确无交互时才允许空数组。"},
+}, ("title", "lifelines", "sources", "diagram", "matrix", "gap_assessments", "unknowns"))
+# 变更核对项：由 review-changes 按变更文件生成，item_id 为 CR- 加 16 位十六进制。
+# relation 为可选键：prepare 把它写入任务包中的核对项，供 collect 判断
+# "入口直接可达的文件不能用 not_business_change 处置"；review-changes 命令的
+# 输出结构不含该键，两者共用同一个核对项 ID 规则。
+BIZ_FLOW_CHANGE_REVIEW_ITEM_SCHEMA = _object({
+    "item_id": {"type": "string", "pattern": "^CR-[0-9a-f]{16}$"},
+    "file": NONEMPTY_STRING,
+    "entry_ids": STRING_LIST,
+    "modules": STRING_LIST,
+    "relation": {"enum": ["reachable", "outside_reachable"]},
+}, ("item_id", "file", "entry_ids", "modules"))
+# 变更核对结论：模型对单个核对项给出的处置。doc_unchanged 与
+# not_business_change 必须至少引用一条固定提交的来源证明（evidence_ids），
+# 该约束由 collect 的结果校验结合入口事实完成。
+BIZ_FLOW_CHANGE_DISPOSITION_SCHEMA = _object({
+    "item_id": {"type": "string", "pattern": "^CR-[0-9a-f]{16}$"},
+    "disposition": {"enum": ["doc_updated", "doc_unchanged", "not_business_change"]},
+    "evidence_ids": STRING_LIST,
+    "note": NONEMPTY_STRING,
+})
 BIZ_FLOW_ENTRY_ANALYSIS_SCHEMA = _object({
     "entry_id": NONEMPTY_STRING, "source_fingerprint": BIZ_FLOW_HASH_SCHEMA, "facts_hash": BIZ_FLOW_HASH_SCHEMA,
+    "sources_hash": {**BIZ_FLOW_HASH_SCHEMA, "description": "当前协议入口验收必填，与冻结任务的来源集合摘要一致。"},
     "review": BIZ_FLOW_REVIEW_SCHEMA, "annotations": _array(BIZ_FLOW_ANNOTATION_SCHEMA),
     "resolutions": _array(BIZ_FLOW_RESOLUTION_SCHEMA),
+    "business_flow": {**BIZ_FLOW_BUSINESS_FLOW_SCHEMA, "description": "当前协议入口验收必填，仅 annotations 不构成完整分析。"},
+    # 变更核对结论（可选）：任务包关联到该入口的每个核对项在此恰好出现一次。
+    # evidence_refs 一类的引用校验由 validate_entry_analysis 结合入口事实完成。
+    "change_review": _array(BIZ_FLOW_CHANGE_DISPOSITION_SCHEMA),
 }, ("entry_id", "source_fingerprint", "facts_hash", "review", "annotations"))
 BIZ_FLOW_EVIDENCE_REQUEST_SCHEMA = _object({
     **{k: NONEMPTY_STRING for k in ("run_id", "task_id", "entry_id", "source_fingerprint", "facts_hash", "target_id")},
@@ -1750,13 +1491,17 @@ BIZ_FLOW_TASK_SCHEMA = _object({
     "task_id": NONEMPTY_STRING, "entry_id": NONEMPTY_STRING, "module_id": NONEMPTY_STRING,
     "input_hash": NONEMPTY_STRING, "task_hash": NONEMPTY_STRING,
     "source_commit": NONEMPTY_STRING, "source_snapshot": NONEMPTY_STRING,
-    "snapshot_hash": NONEMPTY_STRING, "result_path": NONEMPTY_STRING,
+    "snapshot_hash": NONEMPTY_STRING, "sources_hash": BIZ_FLOW_HASH_SCHEMA, "result_path": NONEMPTY_STRING,
     "registration_evidence": BIZ_FLOW_SOURCE_EVIDENCE_SCHEMA,
     "reachable_analysis": _array(NONEMPTY_STRING), "unresolved_questions": {"type": "array"},
     "permissions": _object({"read_only_source": {"const": True},
         "write_scope": NONEMPTY_STRING, "enforcement": {"const": "coordinator_scope_check"}}),
     "result_schema": {"const": "biz-flow.entry-result"}, "status": {"const": "pending"},
-})
+    # 该入口需要逐项核对的变化文件（可选）：prepare 冻结，collect 要求每一项恰好处置一次。
+    # 旧任务包不含该键，恢复时按"没有核对项"处理。
+    "change_review_items": _array(BIZ_FLOW_CHANGE_REVIEW_ITEM_SCHEMA),
+}, ("task_id", "entry_id", "module_id", "input_hash", "task_hash", "source_commit", "source_snapshot", "snapshot_hash", "sources_hash",
+    "result_path", "registration_evidence", "reachable_analysis", "unresolved_questions", "permissions", "result_schema", "status"))
 BIZ_FLOW_RECEIPT_SCHEMA = _object({
     "run_id": NONEMPTY_STRING, "task_id": NONEMPTY_STRING, "batch_id": NONEMPTY_STRING,
     "task_hash": NONEMPTY_STRING, "input_hash": NONEMPTY_STRING,
@@ -1779,19 +1524,79 @@ BIZ_FLOW_EXECUTION_SCHEMA = _object({
 BIZ_FLOW_AUTHORIZATION_SCHEMA = _object({
     "choice_reference": NONEMPTY_STRING, "scope": _array(NONEMPTY_STRING, minimum=1),
 })
+BIZ_FLOW_INTERACTION_REVIEW_SCHEMA = _object({
+    "run_id": NONEMPTY_STRING,
+    "task_hash": BIZ_FLOW_HASH_SCHEMA, "result_hash": BIZ_FLOW_HASH_SCHEMA, "sources_hash": BIZ_FLOW_HASH_SCHEMA,
+    "coverage_ids": STRING_LIST, "interaction_ids": STRING_LIST, "evidence_refs": STRING_LIST,
+    "status": {"enum": ["confirmed", "unresolved"]},
+    "findings": _array(NONEMPTY_STRING), "tool_references": _array(NONEMPTY_STRING, minimum=1),
+})
+BIZ_FLOW_INTERACTION_REVIEWS_SCHEMA = {
+    "type": "object", "additionalProperties": BIZ_FLOW_INTERACTION_REVIEW_SCHEMA,
+    "description": "以 entry_id 为键的独立复核；prepare 时为空对象，入口通过验收前必须有确认记录。",
+}
 BIZ_FLOW_SUBMISSION_SCHEMA = _object({
-    "protocol_version": {"const": "5.0"}, "run_id": NONEMPTY_STRING,
+    "protocol_version": {"const": "5.3"}, "run_id": NONEMPTY_STRING,
     "source_fingerprint": NONEMPTY_STRING, "mapping_hash": NONEMPTY_STRING,
     "package_hash": NONEMPTY_STRING, "mode": {"enum": ["native", "serial"]},
     "parallel": {"type": "boolean"}, "completed_child_agents": {"type": "integer", "minimum": 0},
     "serial_approval": {"anyOf": [{"type": "null"}, BIZ_FLOW_AUTHORIZATION_SCHEMA]},
     "execution": BIZ_FLOW_EXECUTION_SCHEMA,
     "results": {"type": "object", "additionalProperties": BIZ_FLOW_ENTRY_RESULT_SCHEMA},
+    "interaction_review": BIZ_FLOW_INTERACTION_REVIEWS_SCHEMA,
+})
+BIZ_FLOW_IMPACT_ENTRY_SCHEMA = _object({
+    "entry_id": NONEMPTY_STRING,
+    "status": {"enum": ["added", "entry_changed", "reachable_source_changed", "unaffected", "undetermined"]},
+    "reasons": STRING_LIST,
+    "changed_files": STRING_LIST,
+    "reachable_files": STRING_LIST,
+    "outside_changed_files": STRING_LIST,
+})
+BIZ_FLOW_IMPACT_SCHEMA = _object({
+    "basis": NONEMPTY_STRING,
+    "summary": _object({name: {"type": "integer", "minimum": 0} for name in
+        ("added", "entry_changed", "reachable_source_changed", "unaffected", "undetermined")}),
+    "changed_scope_files": {"anyOf": [STRING_LIST, {"type": "null"}]},
+    "entries": _array(BIZ_FLOW_IMPACT_ENTRY_SCHEMA),
+})
+# review-changes 命令的输出结构（comparison.change_review）：以变更文件为轴，
+# 给出每个文件关联的入口、文档模块和核对项，供后续 collect 引用。
+BIZ_FLOW_CHANGE_REVIEW_SCHEMA = _object({
+    # 提交号长度兼容 SHA-1（40 位）与 SHA-256（64 位）仓库，与 git_info 的校验一致。
+    "baseline_commit": {"anyOf": [{"type": "string", "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"}, {"type": "null"}]},
+    "target_commit": {"type": "string", "pattern": "^[0-9a-f]{40}(?:[0-9a-f]{24})?$"},
+    "baseline_kind": {"enum": ["accepted", "previous_accepted", "unavailable"]},
+    "changed_files": _array(_object({
+        "file": NONEMPTY_STRING,
+        "change": {"enum": ["added", "modified", "deleted"]},
+        "doc_only": {"type": "boolean"},
+    })),
+    "file_impacts": _array(_object({
+        "file": NONEMPTY_STRING,
+        "entry_ids": STRING_LIST,
+        "modules": STRING_LIST,
+        "relation": {"enum": ["reachable", "outside_reachable", "non_business"]},
+    })),
+    "module_impacts": _array(_object({
+        "module": NONEMPTY_STRING,
+        "changed_entry_ids": STRING_LIST,
+        "undetermined_entry_ids": STRING_LIST,
+        "outside_changed_files": STRING_LIST,
+    })),
+    "undetermined_files": STRING_LIST,
+    "review_items": _array(_object({
+        "item_id": {"type": "string", "pattern": "^CR-[0-9a-f]{16}$"},
+        "file": NONEMPTY_STRING,
+        "entry_ids": STRING_LIST,
+        "modules": STRING_LIST,
+    })),
 })
 BIZ_FLOW_HANDOFF_SCHEMA = _object({
-    "protocol_version": {"const": "5.0"}, "schema_version": {"const": int(BIZ_FLOW_SCHEMA_VERSION)},
+    "protocol_version": {"const": "5.3"}, "schema_version": {"const": int(BIZ_FLOW_SCHEMA_VERSION)},
     "run_id": NONEMPTY_STRING, "project_root": NONEMPTY_STRING, "docs_root": NONEMPTY_STRING,
     "source_commit": NONEMPTY_STRING, "source_fingerprint": NONEMPTY_STRING,
+    "dependency_sources": BIZ_FLOW_DEPENDENCY_SOURCES_SCHEMA, "sources_hash": BIZ_FLOW_HASH_SCHEMA,
     "source_status": _object({"target_commit": NONEMPTY_STRING, "head_commit": NONEMPTY_STRING,
         "workspace_dirty": {"type": "boolean"}, "includes_uncommitted_changes": {"const": False}}),
     "mapping_hash": NONEMPTY_STRING, "package_hash": NONEMPTY_STRING,
@@ -1807,17 +1612,33 @@ BIZ_FLOW_HANDOFF_SCHEMA = _object({
     "mapping": {"type": "object"},
     "protected_hashes": {"type": "object", "additionalProperties": NONEMPTY_STRING},
     "document_inputs": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
+    # prepare 时冻结的各模块文档正文摘要（去除 HTML 注释后的 SHA-256），即上一次已验收文档的正文。
+    # check 用它判断 doc_updated 的核对项对应的模块文档正文是否真的发生了变化。
+    "document_body_digests": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
     "version_input_hash": BIZ_FLOW_HASH_SCHEMA,
     "accepted_version_hash": BIZ_FLOW_HASH_SCHEMA,
+    "accepted_service_hashes": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
+    "accepted_report_hash": BIZ_FLOW_HASH_SCHEMA,
+    "verification_report_hash": BIZ_FLOW_HASH_SCHEMA,
+    "workspace": _object({"project_root": NONEMPTY_STRING, "project_commit": NONEMPTY_STRING,
+        "configuration_digest": BIZ_FLOW_HASH_SCHEMA, "repository": NONEMPTY_STRING,
+        "primary_service": NONEMPTY_STRING, "services": STRING_LIST,
+        "published_inputs": {"type": "object", "additionalProperties":
+            {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA}}}),
     "purpose": {"enum": ["generate", "audit"]}, "module_filter": NULLABLE_STRING,
     "host_capability": {"enum": ["unknown", "available", "session_reported_unavailable"]},
     "serial_approval": {"anyOf": [{"type": "null"}, BIZ_FLOW_AUTHORIZATION_SCHEMA]},
     "execution": BIZ_FLOW_EXECUTION_SCHEMA,
     "results": {"type": "object", "additionalProperties": BIZ_FLOW_ENTRY_RESULT_SCHEMA},
+    "interaction_review": BIZ_FLOW_INTERACTION_REVIEWS_SCHEMA,
     "verification_runs": {"type": "integer", "minimum": 0}, "errors": STRING_LIST,
     "comparison": _object({"baseline_commit": NULLABLE_STRING, "available": {"type": "boolean"},
         "reason": NONEMPTY_STRING, "added_entry_ids": STRING_LIST, "changed_entry_ids": STRING_LIST,
-        "deleted_entry_ids": STRING_LIST, "reuse": NONEMPTY_STRING}),
+        "deleted_entry_ids": STRING_LIST, "reuse": NONEMPTY_STRING,
+        "dependency_sources_changed": {"type": ["boolean", "null"]},
+        # 影响报告为可选新增键：旧 manifest 不含它仍可通过校验。
+        "impact": BIZ_FLOW_IMPACT_SCHEMA},
+        ("baseline_commit", "available", "reason", "added_entry_ids", "changed_entry_ids", "deleted_entry_ids", "reuse")),
     "result_hashes": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
     "document_hashes": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
     "submission_hash": BIZ_FLOW_HASH_SCHEMA, "verify_digest": BIZ_FLOW_HASH_SCHEMA,
@@ -1829,11 +1650,23 @@ BIZ_FLOW_HANDOFF_SCHEMA = _object({
     "evidence_submission": BIZ_FLOW_SUBMISSION_SCHEMA,
     "verified_output_hashes": {"type": "object", "additionalProperties": BIZ_FLOW_HASH_SCHEMA},
     "snapshot_cleaned": {"type": "boolean"},
+    # 变更核对（两个可选键）：change_review_items 是 prepare 冻结在运行中的全部核对项，
+    # collect 据此要求每个关联到入口的核对项都被处置；change_review 是本次运行最终确认的
+    # 核对结论。旧运行不含这两个键，仍按原规则校验，不补写。
+    "change_review_items": _array(BIZ_FLOW_CHANGE_REVIEW_ITEM_SCHEMA),
+    "change_review": _array(BIZ_FLOW_CHANGE_DISPOSITION_SCHEMA),
+    # 核对报告是否可用：False 表示报告生成失败（例如 git diff 失败），此时核对项为空，
+    # 不能解读为"没有变更"；unavailable_reason 给出经脱敏的原因。
+    "change_review_available": {"type": "boolean"},
+    "change_review_unavailable_reason": NULLABLE_STRING,
+    # 范围外变化文件：不在任何入口的静态可达集合中，需要模型逐入口判断。
+    # collect/check 据此要求每个入口的结果对这些文件给出处置或写入 unknowns。
+    "undetermined_files": STRING_LIST,
 }, ("protocol_version", "schema_version", "run_id", "project_root", "docs_root", "source_commit",
-    "source_fingerprint", "mapping_hash", "package_hash", "mode", "status", "parallel", "degraded",
+    "source_fingerprint", "dependency_sources", "sources_hash", "mapping_hash", "package_hash", "mode", "status", "parallel", "degraded",
     "completed_child_agents", "tasks", "adapter_version", "entry_facts", "verified_evidence", "supersedes_run_id", "source_status",
     "mapping", "protected_hashes", "document_inputs", "version_input_hash", "purpose", "module_filter", "host_capability", "serial_approval",
-    "execution", "results", "verification_runs", "errors", "comparison"))
+    "execution", "results", "interaction_review", "verification_runs", "errors", "comparison"))
 
 BIZ_FLOW_DISCOVERY_SCHEMA = _object({
     "schema_version": {"const": int(BIZ_FLOW_SCHEMA_VERSION)},
@@ -1857,6 +1690,14 @@ BIZ_FLOW_MODULE_MAP_SCHEMA: dict[str, Any] = _object(
             "name": NONEMPTY_STRING, "display_name": NONEMPTY_STRING, "rationale": NONEMPTY_STRING,
             "file": NONEMPTY_STRING, "responsibility": NONEMPTY_STRING, "entry_ids": STRING_LIST,
         })),
+        "registration_assessments": _array(_object({
+            "assessment_id": {"type": "string", "pattern": "^RA-[0-9a-f]{24}$"},
+            "target_commit": NONEMPTY_STRING, "source_fingerprint": BIZ_FLOW_HASH_SCHEMA,
+            "file": NONEMPTY_STRING, "line": {"type": "integer", "minimum": 1},
+            "conclusion": {"enum": ["not_an_entry", "entry"]},
+            "reason": {"type": "string", "minLength": 1, "maxLength": 400},
+            "evidence_refs": _array(BIZ_FLOW_PROOF_SCHEMA, minimum=1),
+        })),
     }
 )
 
@@ -1865,60 +1706,13 @@ BIZ_FLOW_HANDOFF_SCHEMA["properties"]["mapping"] = BIZ_FLOW_MODULE_MAP_SCHEMA
 BIZ_FLOW_DISCOVERY_SCHEMA["contract"] = "biz-flow.discovery"
 BIZ_FLOW_MODULE_MAP_SCHEMA["schema_version"] = int(BIZ_FLOW_SCHEMA_VERSION)
 BIZ_FLOW_MODULE_MAP_SCHEMA["contract"] = "biz-flow.module-map"
-
-BRU_WORKER_HASH = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
-BRU_WORKER_TASK = _object({
-    "task_id": NONEMPTY_STRING, "module": NONEMPTY_STRING, "directory": NONEMPTY_STRING,
-    "write_scope": NONEMPTY_STRING_LIST, "result_path": NONEMPTY_STRING, "questions": NONEMPTY_STRING_LIST,
-}, ("task_id", "module", "directory", "write_scope", "result_path", "questions"))
-BRU_WORKER_TASK_PACKAGE = _object({
-    "protocol_version": {"const": 1}, "domain": {"const": "bru-api"},
-    "run_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"}, "qa_root": NONEMPTY_STRING,
-    "execution_mode": {"type": "string", "enum": ["native", "serial"]}, "execution_approval": {"type": "string"},
-    "validation_stage": {"type": "string", "enum": ["generation", "materialization", "pre-execution", "post-execution"]},
-    "input_hash": BRU_WORKER_HASH, "tasks": _array(BRU_WORKER_TASK, minimum=1),
-    "protected_files": {"type": "object", "additionalProperties": NONEMPTY_STRING},
-    "baseline_files": {"type": "object", "additionalProperties": NONEMPTY_STRING},
-    "handoff_root": NONEMPTY_STRING, "submission_contract": {"const": "bru-api.worker-submission"}, "stop_conditions": NONEMPTY_STRING_LIST,
-}, ("protocol_version", "domain", "run_id", "qa_root", "execution_mode", "execution_approval", "validation_stage", "input_hash", "tasks",
-    "protected_files", "baseline_files", "handoff_root", "submission_contract", "stop_conditions"))
-BRU_WORKER_ATTEMPT = _object({
-    "attempt": {"type": "integer", "minimum": 1},
-    "status": {"type": "string", "enum": ["success", "failed", "timeout", "interrupted", "spawn_failed"]},
-    "child_agent_id": {"type": "string"}, "tool_references": STRING_LIST,
-    "time_source": {"type": "string", "enum": ["host", "coordinator_observed", "unavailable"]},
-    "started_at": {"type": "string"}, "ended_at": {"type": "string"}, "reclaimed_at": {"type": "string"},
-    "reclaim_state": {"type": "string", "enum": ["reclaimed", "unsupported", "not_observed"]}, "error": {"type": "string"},
-}, ("attempt", "status", "child_agent_id", "tool_references", "time_source", "started_at", "ended_at", "reclaimed_at", "reclaim_state", "error"))
-BRU_WORKER_RESULT = _object({
-    "attempt": {"type": "integer", "minimum": 1},
-    "artifact_hashes": {"type": "object", "additionalProperties": BRU_WORKER_HASH},
-    "changed_paths": STRING_LIST, "diagnostics": NONEMPTY_STRING_LIST,
-}, ("attempt", "artifact_hashes", "changed_paths", "diagnostics"))
-BRU_WORKER_SUBMISSION = _object({
-    "run_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"}, "task_id": NONEMPTY_STRING,
-    "package_hash": BRU_WORKER_HASH, "task_hash": BRU_WORKER_HASH, "input_hash": BRU_WORKER_HASH,
-    "record_origin": {"type": "string", "enum": ["host-attested", "fixture"]},
-    "permission_enforcement": {"type": "string", "enum": ["shared_workspace_instructions", "host_sandbox", "worktree", "staging_patch"]},
-    "attempts": _array(BRU_WORKER_ATTEMPT, minimum=1), "result": BRU_WORKER_RESULT, "result_hash": BRU_WORKER_HASH,
-    "active_observations": _array(_object({
-        "observed_at": NONEMPTY_STRING, "active_task_ids": NONEMPTY_STRING_LIST,
-        "active_child_agent_ids": NONEMPTY_STRING_LIST, "active_attempts": _array({"type": "integer", "minimum": 1}, minimum=2),
-        "tool_reference": NONEMPTY_STRING, "time_source": {"type": "string", "enum": ["host", "coordinator_observed"]},
-    }, ("observed_at", "active_task_ids", "active_child_agent_ids", "active_attempts", "tool_reference", "time_source"))),
-}, ("run_id", "task_id", "package_hash", "task_hash", "input_hash", "record_origin", "permission_enforcement", "attempts", "result", "result_hash", "active_observations"))
+BIZ_FLOW_CHANGE_REVIEW_SCHEMA["contract"] = "biz-flow.change-review"
+BIZ_FLOW_DEPENDENCY_INPUT_SCHEMA["schema_version"] = int(BIZ_FLOW_SCHEMA_VERSION)
+BIZ_FLOW_DEPENDENCY_INPUT_SCHEMA["contract"] = "biz-flow.dependency-sources"
 
 CONTRACT_SCHEMAS = {
-    "e2e.document-baseline": E2E_DOCUMENT_BASELINE_SCHEMA,
-    "e2e.document-state": E2E_DOCUMENT_STATE_SCHEMA,
-    "bru-api.design-rules": BRU_API_DESIGN_RULES_SCHEMA,
-    "bru-api.design-generation-report": BRU_API_DESIGN_REPORT_SCHEMA,
-    "bru-api.logic": BRU_API_LOGIC_SCHEMA,
-    "bru-api.value-resolution": BRU_API_VALUE_RESOLUTION_SCHEMA,
-    "bru-api.version-lock": BRU_API_VERSION_LOCK_SCHEMA,
-    "bru-api.worker-task-package": {"contract": "bru-api.worker-task-package", "schema_version": BRU_API_SCHEMA_VERSION, "document": BRU_WORKER_TASK_PACKAGE},
-    "bru-api.worker-result": {"contract": "bru-api.worker-result", "schema_version": BRU_API_SCHEMA_VERSION, "document": BRU_WORKER_RESULT},
-    "bru-api.worker-submission": {"contract": "bru-api.worker-submission", "schema_version": BRU_API_SCHEMA_VERSION, "document": BRU_WORKER_SUBMISSION},
+    "python-api.e2e.document-baseline": E2E_DOCUMENT_BASELINE_SCHEMA,
+    "python-api.e2e.document-state": E2E_DOCUMENT_STATE_SCHEMA,
     "biz-flow.discovery": BIZ_FLOW_DISCOVERY_SCHEMA,
     "biz-flow.handoff": BIZ_FLOW_HANDOFF_SCHEMA,
     "biz-flow.submission": BIZ_FLOW_SUBMISSION_SCHEMA,
@@ -1929,16 +1723,18 @@ CONTRACT_SCHEMAS = {
     "biz-flow.entry-result": BIZ_FLOW_ENTRY_RESULT_SCHEMA,
     "biz-flow.evidence-request": BIZ_FLOW_EVIDENCE_REQUEST_SCHEMA,
     "biz-flow.module-map": BIZ_FLOW_MODULE_MAP_SCHEMA,
-    "e2e.scenario": SCENARIO_SCHEMA,
-    "e2e.workspace": WORKSPACE_SCHEMA,
-    "e2e.config": CONFIG_SCHEMA,
-    "e2e.report": REPORT_SCHEMA,
-    "e2e.design-rules": E2E_DESIGN_RULES_SCHEMA,
-    "e2e.protocol-rules": E2E_PROTOCOL_RULES_SCHEMA,
-    "e2e.logic": E2E_LOGIC_SCHEMA,
-    "e2e.scenario-plan": E2E_SCENARIO_PLAN_SCHEMA,
-    "e2e.value-resolution": E2E_VALUE_RESOLUTION_SCHEMA,
-    "e2e.version-lock": E2E_VERSION_LOCK_SCHEMA,
+    "biz-flow.change-review": BIZ_FLOW_CHANGE_REVIEW_SCHEMA,
+    "biz-flow.dependency-sources": BIZ_FLOW_DEPENDENCY_INPUT_SCHEMA,
+    "python-api.e2e.scenario": SCENARIO_SCHEMA,
+    "python-api.e2e.workspace": WORKSPACE_SCHEMA,
+    "python-api.e2e.config": CONFIG_SCHEMA,
+    "python-api.e2e.report": REPORT_SCHEMA,
+    "python-api.e2e.design-rules": E2E_DESIGN_RULES_SCHEMA,
+    "python-api.e2e.protocol-rules": E2E_PROTOCOL_RULES_SCHEMA,
+    "python-api.e2e.logic": E2E_LOGIC_SCHEMA,
+    "python-api.e2e.scenario-plan": E2E_SCENARIO_PLAN_SCHEMA,
+    "python-api.e2e.value-resolution": E2E_VALUE_RESOLUTION_SCHEMA,
+    "python-api.e2e.version-lock": E2E_VERSION_LOCK_SCHEMA,
 }
 
 
@@ -1950,7 +1746,7 @@ E2E_SERIAL_APPROVAL_SCHEMA = _object({
     "prior_run_ids": _array(NONEMPTY_STRING, unique=True),
 })
 E2E_HOST_TASK_SCHEMA = _object({
-    "protocol_version": {"const": 1}, "domain": {"const": "e2e"},
+    "protocol_version": {"const": 1}, "domain": {"const": "python-api"},
     **{key: NONEMPTY_STRING for key in ("run_id", "task_id", "scenario_id", "project_root", "write_scope",
         "input_sha256", "starter_sha256", "result_path", "instructions", "permission_enforcement", "task_sha256")},
     "inputs": {"type": "object", "additionalProperties": True},
@@ -1971,7 +1767,7 @@ E2E_HOST_RECEIPT_SCHEMA = _object({
 }, ("run_id", "task_id", "task_sha256", "input_sha256", "write_scope", "child_agent_id", "attempt",
     "status", "result_sha256", "tool_records", "written_paths"))
 E2E_HOST_RESULTS_SCHEMA = _object({
-    "protocol_version": {"const": 1}, "domain": {"const": "e2e"}, "run_id": NONEMPTY_STRING,
+    "protocol_version": {"const": 1}, "domain": {"const": "python-api"}, "run_id": NONEMPTY_STRING,
     "mode": {"enum": ["native", "serial"]}, "degraded": {"type": "boolean"}, "parallel": {"type": "boolean"},
     "completed_child_agents": {"type": "integer", "minimum": 0},
     "receipts": _array(E2E_HOST_RECEIPT_SCHEMA, minimum=1), "observations": _array(HOST_ACTIVE_OBSERVATION_SCHEMA),
@@ -1979,7 +1775,7 @@ E2E_HOST_RESULTS_SCHEMA = _object({
     "serial_approval": E2E_SERIAL_APPROVAL_SCHEMA,
 }, ("protocol_version", "domain", "run_id", "mode", "degraded", "parallel", "completed_child_agents", "receipts", "observations"))
 E2E_HOST_RUN_SCHEMA = _object({
-    "protocol_version": {"const": 1}, "domain": {"const": "e2e"}, "run_id": NONEMPTY_STRING,
+    "protocol_version": {"const": 1}, "domain": {"const": "python-api"}, "run_id": NONEMPTY_STRING,
     "project_root": NONEMPTY_STRING, "input_sha256": NONEMPTY_STRING,
     "status": {"enum": ["tasks_prepared", "results_collected"]}, "mode": {"enum": ["native", "serial"]},
     "parallel": {"type": "boolean"}, "degraded": {"type": "boolean"},
@@ -2008,11 +1804,15 @@ E2E_HOST_RESULTS_SCHEMA, E2E_HOST_RUN_SCHEMA = _e2e_execution_schemas
 for _name, _document in {"host-task": E2E_HOST_TASK_SCHEMA, "host-receipt": E2E_HOST_RECEIPT_SCHEMA,
                         "host-results": E2E_HOST_RESULTS_SCHEMA, "host-run": E2E_HOST_RUN_SCHEMA,
                         "serial-approval": E2E_SERIAL_APPROVAL_SCHEMA}.items():
-    CONTRACT_SCHEMAS[f"e2e.{_name}"] = {"contract": f"e2e.{_name}", "schema_version": E2E_GATE_SCHEMA_VERSION, "document": _document}
-COMMAND_SCHEMAS["e2e.generate"]["options"]["--delegate"] = "boolean"
-for _command in ("e2e.init", "e2e.generate"):
-    COMMAND_SCHEMAS[_command]["options"]["--serial-approval"] = "path"
-COMMAND_SCHEMAS["e2e.check"]["options"]["--host-results"] = "path"
+    CONTRACT_SCHEMAS[f"python-api.e2e.{_name}"] = {
+        "contract": f"python-api.e2e.{_name}", "schema_version": E2E_GATE_SCHEMA_VERSION, "document": _document,
+    }
+for _command in ("init", "discover", "prepare", "collect", "inspect", "check", "verify", "accept", "clean", "review-changes"):
+    COMMAND_SCHEMAS[f"biz-flow.{_command}"]["options"]["--service"] = "id"
+COMMAND_SCHEMAS["biz-flow.accept"]["options"]["--confirm-deletions"] = "boolean"
+for _properties in (E2E_DOCUMENT_STATE_SCHEMA["properties"],
+                    E2E_VERSION_LOCK_SCHEMA["document"]["properties"]):
+    _properties["biz_flow"] = {"type": "object", "additionalProperties": True}
 
 CONTRACT_SCHEMAS.update(json.loads(Path(__file__).with_name("sequence-contracts.json").read_text(encoding="utf-8")))
 CONTRACT_SCHEMAS["sequence-diagram-generator.domain-command-result"] = {
@@ -2024,8 +1824,8 @@ for _command, _options in {
     "init": {"--out": "path"},
     "discover": {"--intent": "implementation|proposal|description", "--entry": "string[]", "--out": "path",
                  "--requirement-file": "path", "--requirement-url": "url", "--requirement-text": "string",
-                 "--description-file": "path", "--description-url": "url", "--description-text": "string", "--source-anchor": "string"},
-    "prepare": {"--run-id": "uuid-hex", "--entry-id": "string[]", "--segment-id": "string[]", "--all-entries": "boolean", "--all-segments": "boolean", "--out": "path", "--confirm": "boolean",
+                  "--description-file": "path", "--description-url": "url", "--description-text": "string", "--source-anchor": "string"},
+    "prepare": {"--run-id": "uuid-hex", "--entry": "string[]", "--segment-id": "string[]", "--all-segments": "boolean", "--out": "path", "--confirm": "boolean",
                 "--execution-mode": "native|serial", "--execution-approval": "string"},
     "collect": {"--run-id": "uuid-hex", "--results": "path"},
     "check": {"--run-id": "uuid-hex", "--stage": "entries|delivery", "--full": "boolean"},
@@ -2033,7 +1833,9 @@ for _command, _options in {
     "accept": {"--run-id": "uuid-hex"},
     "clean": {"--run-id": "uuid-hex", "--all": "boolean"},
     "publish": {"--run-id": "uuid-hex", "--stage": "prepare|collect|check", "--target": "url-or-id", "--write-scope": "string",
-                "--execution-approval": "string", "--reference-bundle": "path", "--receipt": "path"},
+                "--execution-approval": "string", "--reference-bundle": "path", "--receipt": "path",
+                "--delivery-type": "sequence-diagram|native-board-cards", "--publication-method": "string",
+                "--type-change-selection": "string"},
 }.items():
     COMMAND_SCHEMAS[f"sequence-diagram-generator.{_command}"] = {
         "options": {"--project": "path", **_options}, "schema_version": SEQUENCE_SCHEMA_VERSION,
@@ -2041,21 +1843,56 @@ for _command, _options in {
     }
 
 
+CONTRACT_SCHEMAS.update(json.loads(Path(__file__).with_name("architecture-contracts.json").read_text(encoding="utf-8")))
+# 命令请求/结果只是 CLI 内部边界，不是宿主分析结果模型。
+for _internal in ("init-request", "discover-request", "prepare-request", "collect-request", "check-request", "verify-request", "accept-request"):
+    CONTRACT_SCHEMAS.pop(f"architecture-diagram-generator.{_internal}", None)
+CONTRACT_SCHEMAS["architecture-diagram-generator.domain-command-result"] = {
+    "contract": "architecture-diagram-generator.domain-command-result", "schema_version": ARCHITECTURE_SCHEMA_VERSION,
+    "document": {"type": "object", "properties": {
+        "summary": {"type": "string"}, "data": {"type": "object"}, "artifact_path": {"type": "string"}},
+        "required": ["summary", "data", "artifact_path"], "additionalProperties": False}}
+for _command, _options in {
+    "init": {},
+    "discover": {"--intent": "implementation", "--entry": "string[]", "--source-anchor": "string", "--out": "path"},
+    "prepare": {"--run-id": "uuid-hex", "--entry": "string[]", "--out": "path", "--confirm": "boolean",
+                "--execution-mode": "native|serial", "--execution-approval": "string"},
+    "collect": {"--run-id": "uuid-hex", "--results": "path"},
+    "check": {"--run-id": "uuid-hex", "--stage": "entries|delivery", "--full": "boolean"},
+    "verify": {"--run-id": "uuid-hex"},
+    "accept": {"--run-id": "uuid-hex"},
+    "clean": {"--run-id": "uuid-hex", "--all": "boolean"},
+}.items():
+    COMMAND_SCHEMAS[f"architecture-diagram-generator.{_command}"] = {
+        "options": {"--project": "path", **_options}, "schema_version": ARCHITECTURE_SCHEMA_VERSION,
+        "required": ["--project"] + ([] if _command in {"init", "discover"} else ["--run-id"]),
+    }
+
+
 def get_schema(scope: str | None = None) -> dict[str, Any]:
+    from ..python_api_test_generator.commands import COMMAND_OPTIONS
+    if scope and scope.startswith("python-api."):
+        name = scope.split(".", 1)[1]
+        if name in COMMAND_OPTIONS:
+            return {"options": deepcopy(COMMAND_OPTIONS[name]), "schema_version": PYTHON_API_SCHEMA_VERSION}
+        if scope in CONTRACT_SCHEMAS:
+            return deepcopy(CONTRACT_SCHEMAS[scope])
+        from ..python_api_test_generator.worker_schema import WORKER_SCHEMAS
+        if scope in WORKER_SCHEMAS:
+            return {"contract": scope, "schema_version": PYTHON_API_SCHEMA_VERSION,
+                    "document": deepcopy(WORKER_SCHEMAS[scope])}
+        raise KeyError(scope)
     if scope is None:
         return {
             "domains": {
+                "python-api": {"schema_version": PYTHON_API_SCHEMA_VERSION, "commands": list(COMMAND_OPTIONS)},
                 "sequence-diagram-generator": {
                     "schema_version": SEQUENCE_SCHEMA_VERSION,
                     "commands": [name.split(".", 1)[1] for name in COMMAND_SCHEMAS if name.startswith("sequence-diagram-generator.")],
                 },
-                "bru-api": {
-                    "schema_version": BRU_API_SCHEMA_VERSION,
-                    "commands": [name.split(".", 1)[1] for name in COMMAND_SCHEMAS if name.startswith("bru-api.")],
-                },
-                "e2e": {
-                    "schema_version": E2E_GATE_SCHEMA_VERSION,
-                    "commands": [name.split(".", 1)[1] for name in COMMAND_SCHEMAS if name.startswith("e2e.")],
+                "architecture-diagram-generator": {
+                    "schema_version": ARCHITECTURE_SCHEMA_VERSION,
+                    "commands": [name.split(".", 1)[1] for name in COMMAND_SCHEMAS if name.startswith("architecture-diagram-generator.")],
                 },
                 "biz-flow": {
                     "schema_version": BIZ_FLOW_SCHEMA_VERSION,
@@ -2070,12 +1907,10 @@ def get_schema(scope: str | None = None) -> dict[str, Any]:
     schema = deepcopy(COMMAND_SCHEMAS[scope])
     if scope.startswith("sequence-diagram-generator."):
         schema["schema_version"] = SEQUENCE_SCHEMA_VERSION
-    elif scope.startswith("bru-api."):
-        schema["schema_version"] = BRU_API_SCHEMA_VERSION
+    elif scope.startswith("architecture-diagram-generator."):
+        schema["schema_version"] = ARCHITECTURE_SCHEMA_VERSION
     elif scope.startswith("biz-flow."):
         schema["schema_version"] = BIZ_FLOW_SCHEMA_VERSION
-    else:
-        schema["schema_version"] = E2E_GATE_SCHEMA_VERSION
     return schema
 
 

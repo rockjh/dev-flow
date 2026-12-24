@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -12,6 +13,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NPM = ROOT / "npm"
+RELEASE = runpy.run_path(str(ROOT / "scripts/release.py"))
+SKILL_NAMES = {
+    "biz-flow-doc-generator",
+    "python-api-test-generator",
+    "sequence-diagram-generator",
+    "architecture-diagram-generator",
+}
 
 
 class ReleaseContractTests(unittest.TestCase):
@@ -25,43 +33,43 @@ class ReleaseContractTests(unittest.TestCase):
         self.assertEqual({"devflow": "bin/devflow.js"}, npm["bin"])
         self.assertIn("scripts/", npm["files"])
         self.assertIn("dist/", npm["files"])
+        self.assertIn("skills/", npm["files"])
+        self.assertEqual("node scripts/install.js", npm["scripts"]["postinstall"])
 
     def test_npm_payload_excludes_shared_support_directories(self) -> None:
         shared = ROOT / "skills" / "_shared"
         self.assertFalse(shared.is_dir() and any(path.is_file() for path in shared.rglob("*")))
 
-    def test_canonical_skill_payload_contains_one_version_file_per_domain(self) -> None:
-        expected = {
-            "biz-flow-doc-generator": "biz-flow-doc-generator-version.json",
-            "bru-api-test-generator": "bru-api-test-generator-version.json",
-            "e2e-test-generator": "e2e-test-generator-version.json",
-            "sequence-diagram-generator": "sequence-diagram-generator-version.json",
-        }
-        for skill, filename in expected.items():
-            canonical = ROOT / "skills" / skill
-            payload = ROOT / "npm" / "skills" / skill
-            self.assertTrue((canonical / "agents" / "openai.yaml").is_file())
-            self.assertTrue((payload / "agents" / "openai.yaml").is_file())
-            canonical_versions = [path for path in canonical.rglob(filename)]
-            if skill == "e2e-test-generator":
-                self.assertFalse(any(path.parts[-2] == "example" for path in canonical_versions))
-            else:
-                self.assertEqual(1, len(canonical_versions))
-                relative = canonical_versions[0].relative_to(canonical)
-                self.assertEqual(canonical_versions[0].read_bytes(), (payload / relative).read_bytes())
-
     def test_npm_skill_payload_matches_all_canonical_files(self) -> None:
-        names = {"biz-flow-doc-generator", "bru-api-test-generator", "e2e-test-generator", "sequence-diagram-generator"}
-        self.assertEqual(names, {path.name for path in (NPM / "skills").iterdir() if path.is_dir()})
-        for name in names:
+        self.assertCountEqual(SKILL_NAMES, RELEASE["INSTALLABLE_SKILLS"])
+        self.assertEqual(SKILL_NAMES, {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")})
+        with tempfile.TemporaryDirectory() as temporary:
+            payload = Path(temporary) / "skills"
+            RELEASE["stage_skill_payload"](payload)
+            self.assertEqual(SKILL_NAMES, {path.name for path in payload.iterdir() if path.is_dir()})
+            for name in SKILL_NAMES:
+                canonical = ROOT / "skills" / name
+                staged = payload / name
+                expected = {
+                    path.relative_to(canonical): path.read_bytes() for path in canonical.rglob("*")
+                    if path.is_file() and ".git" not in path.parts and "__pycache__" not in path.parts
+                    and path.suffix != ".pyc"
+                }
+                actual = {path.relative_to(staged): path.read_bytes() for path in staged.rglob("*") if path.is_file()}
+                self.assertEqual(expected.keys(), actual.keys(), name)
+                self.assertIn(Path("agents/openai.yaml"), actual, name)
+                for relative in expected:
+                    self.assertEqual(expected[relative], actual[relative], f"{name}/{relative}")
+
+    def test_canonical_skill_example_locks_are_unique_and_owned(self) -> None:
+        for name in SKILL_NAMES:
             canonical = ROOT / "skills" / name
-            payload = NPM / "skills" / name
-            expected = {path.relative_to(canonical): path.read_bytes() for path in canonical.rglob("*")
-                        if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
-            actual = {path.relative_to(payload): path.read_bytes() for path in payload.rglob("*") if path.is_file()}
-            self.assertEqual(expected.keys(), actual.keys(), name)
-            for relative in expected:
-                self.assertEqual(expected[relative], actual[relative], f"{name}/{relative}")
+            locks = list(canonical.rglob(f"{name}-version.json"))
+            if name == "python-api-test-generator":
+                # 静态教学产物只有生成状态，业务版本由隔离项目的 init 建立。
+                self.assertEqual([], locks)
+                continue
+            self.assertEqual(1, len(locks), name)
 
     @unittest.skipUnless(shutil.which("node"), "node is required to verify the npm runtime")
     def test_npm_runtime_resolves_the_pipx_executable_without_path_lookup(self) -> None:
@@ -80,11 +88,33 @@ class ReleaseContractTests(unittest.TestCase):
                 text=True,
             )
 
-        self.assertEqual(executable, Path(result.stdout.strip()))
+        self.assertEqual(executable.resolve(), Path(result.stdout.strip()).resolve())
         wrapper = (NPM / "bin" / "devflow.js").read_text(encoding="utf-8")
         self.assertIn("resolveDevflow()", wrapper)
         self.assertNotIn('spawnSync("devflow"', wrapper)
         self.assertNotIn("spawnSync('devflow'", wrapper)
+
+    @unittest.skipUnless(shutil.which("node"), "node is required to verify the npm runtime")
+    def test_npm_manual_install_forwards_component_controls_request(self) -> None:
+        # 只需拦截安装入口，验证参数不丢失，不执行 pipx、打包或 Skill 写入。
+        script = (
+            "const activated=[]; const installer=require('./npm/scripts/install');"
+            "installer.install=(options)=>activated.push(options);"
+            "process.argv=['node','devflow.js','install','--component-controls'];"
+            "require('./npm/bin/devflow.js');"
+        )
+        result = subprocess.run(
+            [shutil.which("node") or "node", "-e", script], cwd=ROOT,
+            env={**os.environ, "DEVFLOW_COMPONENT_CONTROLS": "0"}, check=True, capture_output=True, text=True,
+        )
+        self.assertEqual("", result.stderr)
+        checked = (
+            "const {componentControlsRequested:request}=require('./npm/scripts/install');"
+            "const cases=[[['install','--component-controls'],{},true],[['install'],{DEVFLOW_COMPONENT_CONTROLS:'1'},true],"
+            "[['install'],{},false], [['install'],{DEVFLOW_COMPONENT_CONTROLS:'0'},false]];"
+            "if(!cases.every(([args,env,want])=>request(args,env)===want))process.exit(1);"
+        )
+        subprocess.run([shutil.which("node") or "node", "-e", checked], cwd=ROOT, check=True, capture_output=True, text=True)
 
 
 if __name__ == "__main__":

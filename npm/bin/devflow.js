@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 const { spawnSync } = require("node:child_process");
-const { install, resolveDevflow } = require("../scripts/install");
+const { install, resolveDevflow, componentControlsRequested } = require("../scripts/install");
 
 if (process.argv[2] === "install") {
   try {
-    install();
+    install({ componentControls: componentControlsRequested() });
     process.exit(0);
   } catch (error) {
     console.error(error.message);

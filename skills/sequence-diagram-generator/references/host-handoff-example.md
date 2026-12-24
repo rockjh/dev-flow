@@ -2,17 +2,17 @@
 
 This example is a field conversion guide, not an execution receipt. It neither launches an agent from Python nor invents an agent ID. Use the installed schema and actual current-session tool results.
 
-For an authorized local project with two independent source entries:
+For an authorized local project with two independent declared entries:
 
 ```text
 devflow sequence-diagram-generator init --project <absolute-project>
-devflow sequence-diagram-generator discover --project <absolute-project> --intent implementation --entry <complete-symbol-1> --entry <complete-symbol-2>
+devflow sequence-diagram-generator discover --project <absolute-project> --intent implementation --entry <entry-name-1> --entry <entry-name-2>
 devflow sequence-diagram-generator prepare --project <absolute-project> --run-id <returned-run-id> --confirm
 devflow schema sequence-diagram-generator.host-task-result
 devflow schema sequence-diagram-generator.host-submission
 ```
 
-Read the returned package. In this session's actual host tools, start the first task using its frozen questions, scope, facts, package hash, committed-source identity and result location. If a free slot remains, start the second task. Retain actual returned identities and call/message references. Wait for results, checking them against task ownership. If status tools actually show both running in one snapshot, retain that snapshot; otherwise keep `parallel=false`. One native slot is valid.
+Read the returned package. In this session's actual host tools, start the first task using its frozen questions, declared entries, package hash, committed-source identity and result location; the child itself identifies the language and returns the evidence-linked analysis facts plus annotations. If a free slot remains, start the second task. Retain actual returned identities and call/message references. Wait for results, checking them against task ownership. If status tools actually show both running in one snapshot, retain that snapshot; otherwise keep `parallel=false`. One native slot is valid.
 
 The following Python only converts already collected tool records to the installed typed schema. `actual_results`, `actual_children`, `actual_tool_refs` and `actual_permission_enforcement` must come from this session; do not populate them with sample IDs or assumed capabilities. Results must be the children's own HostTaskResult documents. When precise times and reclamation tools are unavailable, empty times and `unsupported` are honest. If a host provides release tools but release was not observed, use `not_observed` instead. This simple example has one successful attempt per task; retain real failed attempts when they occur.
 

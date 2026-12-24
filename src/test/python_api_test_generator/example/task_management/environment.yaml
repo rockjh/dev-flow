@@ -1,0 +1,12 @@
+safety:
+  test_environment: true
+  side_effects_allowed: false
+  protected: false
+  allowed_targets: [https://tasks.example.invalid]
+services:
+  task_service:
+    base_url: https://tasks.example.invalid
+    headers:
+      Authorization: Bearer ${TASKS_EXAMPLE_AUTH_TOKEN}
+      X-Tenant-Id: ${X_TENANT_ID}
+      Idempotency-Key: ${IDEMPOTENCY_KEY}

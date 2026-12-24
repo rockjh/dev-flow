@@ -14,4 +14,42 @@ Record IDs and written hashes immediately after write, even if visual review fai
 
 Retry reads remote state first: reuse identical written objects, stop on user edits/out-of-range changes, and reconcile unknown network write outcomes before inserting again. Never overwrite the whole document. SVG overlay requires explicit informed authorization for semantic loss; no automatic fallback. Remote failure cannot change local accepted baseline.
 
+## 实验性原生布局与独立交付类型
+
+The native horizontal-lane / vertical-step-card layout is a separate diagram
+family (`native-board-cards`), not an equivalent typesetting variant of a
+sequence diagram or its Mermaid rendering. This protocol, its native layout
+builder and any external unverified extension must never be used as an
+automatic fallback after sequence-diagram online verification fails. Passing
+structural tests, matching node fields, or readable cards does not replace
+real platform acceptance.
+
+This capability remains internal and experimental until it has an independent
+delivery type, explicit request entry, applicable scope and real online
+acceptance evidence. Until then it does not change the completion definition
+of a sequence-diagram task. To invoke it, record an explicit user choice of
+`--delivery-type native-board-cards` with `--type-change-selection native-board-cards`
+and the allowed `--publication-method native-board-cards-v1`; the selection must
+be the exact chosen type token, not a generic approval or wording such as
+"split, abbreviate or redraw". Target write permission alone is not that choice. A selected alternate delivery is
+recorded separately and cannot make `original_goal_complete` true. The default
+delivery type (`sequence-diagram`) has no verified online publish path here:
+`publish --stage prepare` fails closed and keeps the accepted local baseline.
+
+Prepare records the independent dimensions in the publication manifest and
+requires an explicit `--publication-method`; no single-method default is inferred.
+Collect requires the receipt to carry the same declaration, including the
+explicit `type_change_selection` string. Missing or different fields fail;
+the coordinator may not infer a missing field from the prepared manifest. Recover
+unfinished prior-version publications with their matching runtime before upgrading.
+Raw structure and actual
+preview geometry are checked separately; a missing, stale or wrong-target
+geometry report blocks online acceptance. The existing `nodes`, `group`,
+`text_shape` and `connector` contracts belong only to this native card layout,
+not to a universal hard-coded sequence format or the local sequence acceptance
+gate. Validated adapter rules are versioned in the runtime's delivery module
+against the installed converter's fixture; do not widen the verified official
+input range to make an experiment pass, nor credit a custom extension to the
+official path.
+
 New accepted revisions follow finalized commit ancestry to find the prior publication in the same target and scope. Host reads must match its bound expected_remote_digest before updating registered owned_objects; existing scene boards cannot be replaced or reassigned. Preserve retired scenes and unregistered nodes. An identical publication identity reuses verified evidence without another write. Finish/reconcile a previous incomplete publication first. A superseded run can collect final visual/structure review only for its already recorded, unchanged write; fresh or changed writes require the current accepted baseline.

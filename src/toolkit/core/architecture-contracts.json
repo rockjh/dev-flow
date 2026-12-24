@@ -1,0 +1,1329 @@
+{
+  "architecture-diagram-generator.project-context": {
+    "contract": "architecture-diagram-generator.project-context",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "string"
+        },
+        "assets": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "identity": {
+          "type": "string"
+        },
+        "domain": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "project",
+        "assets",
+        "state",
+        "identity",
+        "domain"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.source-file": {
+    "contract": "architecture-diagram-generator.source-file",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "size"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.source-snapshot": {
+    "contract": "architecture-diagram-generator.source-snapshot",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.source-file"
+          }
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "git_commit": {
+          "type": "string"
+        },
+        "git_dirty": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "files",
+        "fingerprint",
+        "git_commit",
+        "git_dirty"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.evidence": {
+    "contract": "architecture-diagram-generator.evidence",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "evidence_id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "path",
+        "anchor",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.coverage-gap": {
+    "contract": "architecture-diagram-generator.coverage-gap",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "reason_code": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "anchor": {
+          "type": "string"
+        },
+        "scope_id": {
+          "type": "string"
+        },
+        "critical": {
+          "type": "boolean"
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason_code",
+        "path",
+        "anchor",
+        "scope_id",
+        "critical",
+        "basis"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.architecture-node": {
+    "contract": "architecture-diagram-generator.architecture-node",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "layer": {
+          "type": "string",
+          "enum": [
+            "caller",
+            "module",
+            "downstream",
+            "infra"
+          ]
+        },
+        "responsibility": {
+          "type": "string"
+        },
+        "icon": {
+          "type": "string"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "node_id",
+        "name",
+        "layer",
+        "responsibility",
+        "icon",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.architecture-edge": {
+    "contract": "architecture-diagram-generator.architecture-edge",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "edge_id": {
+          "type": "string"
+        },
+        "source_id": {
+          "type": "string"
+        },
+        "target_id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "call",
+            "bidirectional"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "edge_id",
+        "source_id",
+        "target_id",
+        "kind",
+        "label",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.architecture-model": {
+    "contract": "architecture-diagram-generator.architecture-model",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "scope_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.architecture-node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.architecture-edge"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.evidence"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.coverage-gap"
+          }
+        },
+        "excluded": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "scope_id",
+        "title",
+        "nodes",
+        "edges",
+        "evidence",
+        "gaps",
+        "excluded"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.architecture-models": {
+    "contract": "architecture-diagram-generator.architecture-models",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "models": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.architecture-model"
+          }
+        }
+      },
+      "required": [
+        "models"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-task": {
+    "contract": "architecture-diagram-generator.host-task",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "scope_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "result_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "scope_ids",
+        "result_path"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.task-package": {
+    "contract": "architecture-diagram-generator.task-package",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.host-task"
+          }
+        },
+        "execution_mode": {
+          "type": "string",
+          "enum": [
+            "native",
+            "serial"
+          ]
+        },
+        "execution_approval": {
+          "type": "string"
+        },
+        "scope_fingerprint": {
+          "type": "string"
+        },
+        "source_fingerprint": {
+          "type": "string"
+        },
+        "source_project": {
+          "type": "string"
+        },
+        "source_commit": {
+          "type": "string"
+        },
+        "handoff_root": {
+          "type": "string"
+        },
+        "protocol_version": {
+          "const": 2
+        },
+        "submission_contract": {
+          "type": "string"
+        },
+        "stop_conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "run_id",
+        "tasks",
+        "execution_mode",
+        "execution_approval",
+        "scope_fingerprint",
+        "source_fingerprint",
+        "source_project",
+        "source_commit",
+        "handoff_root",
+        "protocol_version",
+        "submission_contract",
+        "stop_conditions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-receipt": {
+    "contract": "architecture-diagram-generator.host-receipt",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "package_hash": {
+          "type": "string"
+        },
+        "result_hash": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "success",
+            "failed",
+            "interrupted",
+            "timeout",
+            "spawn_failed"
+          ]
+        },
+        "child_agent_id": {
+          "type": "string"
+        },
+        "tool_references": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "started_at": {
+          "type": "string"
+        },
+        "ended_at": {
+          "type": "string"
+        },
+        "execution_approval": {
+          "type": "string"
+        },
+        "scope_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "parallel": {
+          "type": "boolean"
+        },
+        "child_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "time_source": {
+          "type": "string",
+          "enum": [
+            "host",
+            "coordinator_observed",
+            "unavailable"
+          ]
+        },
+        "record_origin": {
+          "type": "string",
+          "enum": [
+            "host-attested",
+            "fixture"
+          ]
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id",
+        "package_hash",
+        "result_hash",
+        "status",
+        "child_agent_id",
+        "tool_references",
+        "started_at",
+        "ended_at",
+        "execution_approval",
+        "scope_ids",
+        "degraded",
+        "parallel",
+        "child_count",
+        "attempt",
+        "time_source",
+        "record_origin",
+        "error"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-task-result": {
+    "contract": "architecture-diagram-generator.host-task-result",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "task_id": {
+          "type": "string"
+        },
+        "analysis": {
+          "anyOf": [
+            {
+              "$ref": "architecture-diagram-generator.architecture-model"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence_queries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "task_id",
+        "analysis",
+        "evidence_queries",
+        "diagnostics",
+        "attempt"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-active-observation": {
+    "contract": "architecture-diagram-generator.host-active-observation",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "observed_at": {
+          "type": "string"
+        },
+        "active_task_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tool_reference": {
+          "type": "string"
+        },
+        "time_source": {
+          "type": "string",
+          "enum": [
+            "host",
+            "coordinator_observed"
+          ]
+        },
+        "active_attempts": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "active_child_agent_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "observed_at",
+        "active_task_ids",
+        "tool_reference",
+        "time_source",
+        "active_attempts",
+        "active_child_agent_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-submission": {
+    "contract": "architecture-diagram-generator.host-submission",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "package_hash": {
+          "type": "string"
+        },
+        "receipts": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.host-receipt"
+          }
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.host-task-result"
+          }
+        },
+        "completed_child_agents": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_observations": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.host-active-observation"
+          }
+        },
+        "permission_enforcement": {
+          "type": "string",
+          "enum": [
+            "shared_workspace_instructions",
+            "host_sandbox",
+            "staging_patch",
+            "worktree"
+          ]
+        }
+      },
+      "required": [
+        "run_id",
+        "package_hash",
+        "receipts",
+        "results",
+        "completed_child_agents",
+        "active_observations",
+        "permission_enforcement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.host-execution-report": {
+    "contract": "architecture-diagram-generator.host-execution-report",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "package_hash": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "degraded": {
+          "type": "boolean"
+        },
+        "parallel": {
+          "type": "boolean"
+        },
+        "completed_child_agents": {
+          "type": "integer"
+        },
+        "child_agent_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "completed_tasks": {
+          "type": "integer"
+        },
+        "attempts": {
+          "type": "integer"
+        },
+        "record_origin": {
+          "type": "string"
+        },
+        "trust_boundary": {
+          "type": "string"
+        },
+        "permission_enforcement": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "package_hash",
+        "mode",
+        "degraded",
+        "parallel",
+        "completed_child_agents",
+        "child_agent_ids",
+        "completed_tasks",
+        "attempts",
+        "record_origin",
+        "trust_boundary",
+        "permission_enforcement"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.rule-result": {
+    "contract": "architecture-diagram-generator.rule-result",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "rule_id": {
+          "type": "string"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "passed",
+        "detail"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.validation-report": {
+    "contract": "architecture-diagram-generator.validation-report",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.rule-result"
+          }
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.coverage-gap"
+          }
+        }
+      },
+      "required": [
+        "rules",
+        "gaps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.diagram-position": {
+    "contract": "architecture-diagram-generator.diagram-position",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "target_id": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "target_id",
+        "scene",
+        "path",
+        "evidence_ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.scene-document": {
+    "contract": "architecture-diagram-generator.scene-document",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "filename": {
+          "type": "string"
+        },
+        "scope_id": {
+          "type": "string"
+        },
+        "mermaid": {
+          "type": "string"
+        },
+        "markdown": {
+          "type": "string"
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.diagram-position"
+          }
+        }
+      },
+      "required": [
+        "filename",
+        "scope_id",
+        "mermaid",
+        "markdown",
+        "positions"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.document-bundle": {
+    "contract": "architecture-diagram-generator.document-bundle",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "scenes": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.scene-document"
+          }
+        },
+        "matrix": {
+          "type": "string"
+        },
+        "overview": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "scenes",
+        "matrix",
+        "overview"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.render-report": {
+    "contract": "architecture-diagram-generator.render-report",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "not_run",
+            "failed"
+          ]
+        },
+        "renderer": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "content_hashes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "geometry": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "not_run",
+            "failed"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "renderer",
+        "version",
+        "content_hashes",
+        "diagnostics",
+        "geometry"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.verification-record": {
+    "contract": "architecture-diagram-generator.verification-record",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "model_digest": {
+          "type": "string"
+        },
+        "document_digest": {
+          "type": "string"
+        },
+        "validation_digest": {
+          "type": "string"
+        },
+        "reproducible": {
+          "type": "boolean"
+        },
+        "verified_digest": {
+          "type": "string"
+        },
+        "render": {
+          "$ref": "architecture-diagram-generator.render-report"
+        }
+      },
+      "required": [
+        "model_digest",
+        "document_digest",
+        "validation_digest",
+        "reproducible",
+        "verified_digest",
+        "render"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.artifact-digest": {
+    "contract": "architecture-diagram-generator.artifact-digest",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "digest"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.workspace-guard": {
+    "contract": "architecture-diagram-generator.workspace-guard",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "source_worktree_fingerprint": {
+          "type": "string"
+        },
+        "assets": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.artifact-digest"
+          }
+        },
+        "baseline_digest": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_worktree_fingerprint",
+        "assets",
+        "baseline_digest"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.run-manifest": {
+    "contract": "architecture-diagram-generator.run-manifest",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "project_identity": {
+          "type": "string"
+        },
+        "project_path": {
+          "type": "string"
+        },
+        "intent": {
+          "type": "string",
+          "enum": [
+            "implementation"
+          ]
+        },
+        "execution_mode": {
+          "type": "string",
+          "enum": [
+            "",
+            "native",
+            "serial"
+          ]
+        },
+        "execution_approval": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "discovered",
+            "prepared",
+            "collected",
+            "verified",
+            "accepted",
+            "failed"
+          ]
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "skill_version": {
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 2
+        },
+        "source_fingerprint": {
+          "type": "string"
+        },
+        "expected_baseline_digest": {
+          "type": "string"
+        },
+        "selected_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "artifacts": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.artifact-digest"
+          }
+        },
+        "operation_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "delivery_type": {
+          "type": "string"
+        },
+        "verification_runs": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "project_identity",
+        "project_path",
+        "intent",
+        "execution_mode",
+        "execution_approval",
+        "state",
+        "tool_version",
+        "skill_version",
+        "schema_version",
+        "source_fingerprint",
+        "expected_baseline_digest",
+        "selected_ids",
+        "artifacts",
+        "operation_errors",
+        "created_at",
+        "delivery_type",
+        "verification_runs"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.generated-asset": {
+    "contract": "architecture-diagram-generator.generated-asset",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "digest",
+        "scene"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.accepted-baseline": {
+    "contract": "architecture-diagram-generator.accepted-baseline",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "type": "integer"
+        },
+        "accepted_run_id": {
+          "type": "string",
+          "pattern": "^(|[0-9a-f]{32})$"
+        },
+        "source_fingerprint": {
+          "type": "string"
+        },
+        "scope_fingerprint": {
+          "type": "string"
+        },
+        "verified_digest": {
+          "type": "string"
+        },
+        "generated_assets": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.generated-asset"
+          }
+        },
+        "source_commit": {
+          "type": "string"
+        },
+        "skill": {
+          "type": "string"
+        },
+        "skill_version": {
+          "type": "string"
+        },
+        "artifact_root": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "revision",
+        "accepted_run_id",
+        "source_fingerprint",
+        "scope_fingerprint",
+        "verified_digest",
+        "generated_assets",
+        "source_commit",
+        "skill",
+        "skill_version",
+        "artifact_root"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.commit-file": {
+    "contract": "architecture-diagram-generator.commit-file",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "old_digest": {
+          "type": "string"
+        },
+        "new_digest": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "scene": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "old_digest",
+        "new_digest",
+        "content",
+        "scene"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.commit-plan": {
+    "contract": "architecture-diagram-generator.commit-plan",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "project_path": {
+          "type": "string"
+        },
+        "baseline_digest": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "architecture-diagram-generator.commit-file"
+          }
+        },
+        "parent": {
+          "$ref": "architecture-diagram-generator.accepted-baseline"
+        },
+        "next_baseline": {
+          "$ref": "architecture-diagram-generator.accepted-baseline"
+        }
+      },
+      "required": [
+        "run_id",
+        "project_path",
+        "baseline_digest",
+        "files",
+        "parent",
+        "next_baseline"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.commit-journal": {
+    "contract": "architecture-diagram-generator.commit-journal",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "architecture-diagram-generator.commit-plan"
+        },
+        "files_written": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "baseline_written": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "phase",
+        "plan",
+        "files_written",
+        "baseline_written"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "architecture-diagram-generator.domain-command-result": {
+    "contract": "architecture-diagram-generator.domain-command-result",
+    "schema_version": "2",
+    "document": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string"
+        },
+        "data": {},
+        "artifact_path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary",
+        "data",
+        "artifact_path"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

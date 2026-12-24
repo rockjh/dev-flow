@@ -1,4 +1,4 @@
-"""Read-only source inventories and static adapter coordination."""
+"""Read-only committed source inventories. Language analysis belongs to the host agent."""
 from __future__ import annotations
 
 import os
@@ -10,44 +10,52 @@ from dataclasses import replace
 from pathlib import Path
 
 from ..core.errors import DevflowError, ExitCode
-from .models import AnalysisScope, CoverageGap, DiscoveryCatalog, FlowModel, ProjectContext, SourceFile, SourceSnapshot
+from .models import ProjectContext, SourceFile, SourceSnapshot
 from .repository import bytes_digest, confined, digest
-from .adapters._tree import trees, walk
 
-EXTENSIONS = {".py": "python", ".java": "java", ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
-              ".ts": "typescript", ".tsx": "typescript", ".jsx": "javascript", ".go": "go", ".rs": "rust"}
 EXCLUDED = frozenset({".git", ".venv", "venv", "env", "node_modules", "target", "dist", "build", "__pycache__",
                       ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", ".idea"})
-CONFIGS = frozenset({"pyproject.toml", "requirements.txt", "requirements.lock", "poetry.lock", "uv.lock", "pom.xml",
-                    "build.gradle", "build.gradle.kts", "settings.gradle", "package.json", "package-lock.json", "yarn.lock",
-                    "pnpm-lock.yaml", "tsconfig.json", "go.mod", "go.sum", "go.work", "Cargo.toml", "Cargo.lock"})
+MAX_FILE_BYTES = 10 * 1024 * 1024
+MAX_TOTAL_BYTES = 100 * 1024 * 1024
+MAX_FILES = 10000
 
 
 class ProjectScanner:
-    def __init__(self, registry):
-        self.registry = registry
+    """Inventory committed text sources without decoding any language grammar."""
 
     def snapshot(self, context: ProjectContext, *, committed=True) -> SourceSnapshot:
         # Windows temporary roots may use 8.3 aliases; keep relative paths on one identity.
         context = replace(context, project=context.project.resolve(), assets=context.assets.resolve())
         git = shutil.which("git")
         commit, dirty = "", True
-        if committed and git and (context.project / ".git").exists():
+        if committed:
+            if not git or not (context.project / ".git").exists():
+                raise DevflowError("GATE_FAILED", "committed source snapshot requires Git; stop instead of reading the worktree", ExitCode.GATE_FAILED)
             arguments = [git, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", str(context.project)]
-            head = subprocess.run([*arguments, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10, check=False)
-            status = subprocess.run([*arguments, "status", "--porcelain", "--untracked-files=all"], capture_output=True, text=True, timeout=10, check=False)
-            if head.returncode == 0:
+            head = self._git([*arguments, "rev-parse", "HEAD"])
+            status = self._git([*arguments, "status", "--porcelain", "--untracked-files=all"])
+            if head is not None and head.returncode == 0:
                 commit = head.stdout.strip()
-                dirty = status.returncode != 0 or bool(status.stdout.strip())
-            if commit and dirty:
-                with tempfile.TemporaryDirectory(prefix="devflow-sequence-snapshot-") as temporary:
-                    archive = Path(temporary) / "source.zip"
-                    subprocess.run([*arguments, "archive", "--format=zip", "-o", str(archive), commit], check=True)
+            if not commit:
+                commit = self._head_from_files(context.project)
+            # An unreadable status counts as dirty: reading the commit is the safe side.
+            dirty = status is None or status.returncode != 0 or bool(status.stdout.strip())
+            if len(commit) not in {40, 64} or any(char not in "0123456789abcdefABCDEF" for char in commit):
+                raise DevflowError("GATE_FAILED", "committed source identity is unavailable; stop instead of reading the worktree", ExitCode.GATE_FAILED)
+            # 归档不是证据文件；使用独立解压目录，保留仓库中真实的同名文件。
+            with tempfile.TemporaryDirectory(prefix="devflow-sequence-snapshot-") as temporary:
+                archive = Path(temporary) / "source.zip"
+                extracted = Path(temporary) / "source"
+                extracted.mkdir()
+                try:
+                    subprocess.run([*arguments, "archive", "--format=zip", "-o", str(archive), commit], check=True, timeout=120)
                     with zipfile.ZipFile(archive) as zipped:
-                        zipped.extractall(temporary)
-                    relative_assets = context.assets.relative_to(context.project)
-                    snapshot = self.snapshot(replace(context, project=Path(temporary), assets=Path(temporary) / relative_assets))
-                    return replace(snapshot, git_commit=commit, git_dirty=True)
+                        zipped.extractall(extracted)
+                except (OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
+                    raise DevflowError("GATE_FAILED", "committed source snapshot is unreadable; stop instead of reading the worktree", ExitCode.GATE_FAILED) from exc
+                relative_assets = context.assets.relative_to(context.project)
+                snapshot = self.snapshot(replace(context, project=extracted, assets=extracted / relative_assets), committed=False)
+                return replace(snapshot, git_commit=commit, git_dirty=dirty)
         files, contents = [], []
         size = 0
         for parent, directories, names in os.walk(context.project, followlinks=False):
@@ -66,50 +74,67 @@ class ProjectScanner:
             directories[:] = kept
             for name in sorted(names):
                 path = parent_path / name
-                language = EXTENSIONS.get(path.suffix.lower(), "")
-                if not language and name not in CONFIGS and not name.startswith("tsconfig."):
-                    continue
                 resolved = confined(path, context.project)
                 if resolved.is_relative_to(context.assets):
                     continue
-                if resolved.stat().st_size > 10 * 1024 * 1024:
+                if resolved.stat().st_size > MAX_FILE_BYTES:
                     raise DevflowError("GATE_FAILED", f"source file exceeds 10MiB: {name}", ExitCode.GATE_FAILED)
                 with resolved.open("rb") as stream:
-                    raw = stream.read(10 * 1024 * 1024 + 1)
+                    raw = stream.read(MAX_FILE_BYTES + 1)
+                if len(raw) > MAX_FILE_BYTES:
+                    raise DevflowError("GATE_FAILED", f"source file exceeds 10MiB: {name}", ExitCode.GATE_FAILED)
+                try:
+                    raw.decode("utf-8")
+                except UnicodeDecodeError:
+                    # Binary resources are outside the evidence inventory; the host reads sources itself.
+                    continue
                 size += len(raw)
-                if len(raw) > 10 * 1024 * 1024 or size > 100 * 1024 * 1024 or len(files) >= 10000:
+                if size > MAX_TOTAL_BYTES or len(files) >= MAX_FILES:
                     raise DevflowError("GATE_FAILED", "source inventory resource limit exceeded; narrow the project", ExitCode.GATE_FAILED)
                 relative = path.relative_to(context.project).as_posix()
-                files.append(SourceFile(relative, bytes_digest(raw), language, len(raw)))
+                files.append(SourceFile(relative, bytes_digest(raw), len(raw)))
                 contents.append((relative, raw))
         files.sort(key=lambda item: item.path)
         contents.sort()
-        configs = tuple(item for item in files if not item.language)
-        return SourceSnapshot(tuple(files), digest(tuple((item.path, item.digest) for item in files)), commit, dirty, digest(configs), tuple(contents))
+        return SourceSnapshot(tuple(files), digest(tuple((item.path, item.digest) for item in files)), commit, dirty, tuple(contents))
 
-    def discover(self, snapshot: SourceSnapshot) -> DiscoveryCatalog:
-        symbols, gaps, capabilities = [], [], []
-        for file, _, root in trees(snapshot, {"java", "javascript", "typescript", "go", "rust"}):
-            for node in walk(root):
-                if node.type == "ERROR" or node.is_missing:
-                    gaps.append(CoverageGap("PARSE_ERROR" if node.type == "ERROR" else "PARSE_MISSING", file.path,
-                                           f"line:{node.start_point.row + 1}", "", (), True, "incomplete syntax; declarations may be missing"))
-        seen_adapters = set()
-        for language in sorted({item.language for item in snapshot.files if item.language}):
-            adapter = self.registry.get(language)
-            capabilities.append(adapter.capabilities(language) if language in {"javascript", "typescript"} else adapter.capabilities())
-            if id(adapter) in seen_adapters:
-                continue
-            seen_adapters.add(id(adapter))
+    @staticmethod
+    def _head_from_files(project):
+        """Git 进程异常时从本地 HEAD 和引用文件读取提交号。"""
+        git_path = project / ".git"
+        try:
+            if git_path.is_file():
+                marker = git_path.read_text(encoding="utf-8").strip()
+                if not marker.startswith("gitdir:"):
+                    return ""
+                git_path = Path(marker.split(":", 1)[1].strip())
+                if not git_path.is_absolute():
+                    git_path = (project / git_path).resolve()
+            head = (git_path / "HEAD").read_text(encoding="utf-8").strip()
+            if head.startswith("ref: "):
+                reference = head[5:].strip()
+                ref_path = git_path / reference
+                if ref_path.is_file():
+                    head = ref_path.read_text(encoding="utf-8").strip()
+                else:
+                    for line in (git_path / "packed-refs").read_text(encoding="utf-8").splitlines():
+                        value = line.strip().split(" ", 1)
+                        if len(value) == 2 and value[1] == reference:
+                            head = value[0]
+                            break
+            return head if len(head) >= 40 and all(char in "0123456789abcdefABCDEF" for char in head) else ""
+        except (OSError, UnicodeError):
+            return ""
+
+    @staticmethod
+    def _git(arguments):
+        """Git 探测超时或失败时重试一次，仍失败才视为不可用。"""
+        for attempt in range(2):
             try:
-                symbols.extend(adapter.discover(snapshot))
-            except SyntaxError as exc:
-                gaps.append(CoverageGap("PARSE_ERROR", str(exc.filename), f"line:{exc.lineno}", "", (), True, str(exc)))
-        ids = [item.symbol_id for item in symbols]
-        if len(ids) != len(set(ids)):
-            raise DevflowError("TARGET_AMBIGUOUS", "source symbol IDs collide", ExitCode.AMBIGUOUS)
-        return DiscoveryCatalog(tuple(sorted(symbols, key=lambda item: (item.path, item.qualified_name, item.signature))), tuple(gaps), tuple(capabilities))
-
-    def analyze(self, snapshot: SourceSnapshot, scopes: tuple[AnalysisScope, ...]) -> FlowModel:
-        results = tuple(self.registry.get(scope.symbol.language).analyze(snapshot, scope) for scope in scopes)
-        return FlowModel(results, snapshot.fingerprint, self.registry.fingerprint())
+                result = subprocess.run(arguments, capture_output=True, text=True, timeout=60, check=False)
+                if result.returncode == 0 or attempt:
+                    return result
+            except (OSError, subprocess.SubprocessError):
+                if attempt:
+                    return None
+        return None

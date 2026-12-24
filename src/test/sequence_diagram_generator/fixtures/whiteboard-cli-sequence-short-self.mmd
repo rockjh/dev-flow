@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant A as 调用方
+    participant B as 服务方
+    activate A
+    A->>B: 请求
+    activate B
+    B->>B: 自调用
+    activate B
+    deactivate B
+    B->>A: 返回
+    deactivate B
+    deactivate A

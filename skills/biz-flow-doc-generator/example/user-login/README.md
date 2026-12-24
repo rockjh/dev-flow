@@ -1,18 +1,27 @@
-# 用户登录入口示例
+# 用户认证模块示例（产物）
 
-源码保留密码登录与 OAuth2 登录、账号绑定和内存会话逻辑，不包含真实凭据或数据库。ACCOUNTS_TABLE 与 SESSIONS_TABLE 是进程内字典。
+当前阅读层门禁：业务时序图必须把源码证明的独立交互边界表达清楚；表/视图/集合、消息 topic 和线程池不作为独立生命线，真实存储读写保留边界、精确对象名、中文业务描述和动作。普通实现类仍归并到所属服务，文字不得压线或遮挡图形。图后只输出 `visibility: business` 的业务分支表，技术校验行不渲染；正文不再输出“输入/结果/失败”段落。本例源码的账号和会话均为进程内字典，OAuth2 提供方函数也只是进程内返回模拟数据，因此不画数据库或远程交互，不添加虚假的 `%% interaction:<id>`。
 
-本目录是入口目录 fixture：两个入口归属用户认证域，总览集中保存业务范围和完整入口清单，模块 Markdown 仅有标题。版本锁 source.git_commit=null；示例不包含真实宿主执行回执或已验收基线，不能作为生产验收证据。
+本目录只保存渲染后的业务文档，是 `biz-flow-doc-generator` 阅读层示例的**输出**：
 
-复制到独立 Git 仓库并提交源码后，使用已安装 devflow：
+- `docs/biz-flow/00-用户认证登录及账号绑定与会话建立.md`：完整模块文档，覆盖两个入口（OAuth2 登录与账号绑定、密码登录与会话建立）。OAuth2 登录分为授权校验和账号绑定，密码登录分为凭据校验和会话登记。两个入口各含总览和两张子图，共 6 张时序图。
+- `docs/biz-flow/业务流程覆盖总览.md`：业务范围、完整入口清单、注册覆盖审计与样张状态。
+- `docs/biz-flow/biz-flow-doc-generator-version.json`：唯一版本/所有权基线。
+
+示例源码与业务流程内容位于仓库测试侧：
 
 ```text
-devflow biz-flow init --project <example>
-devflow biz-flow discover --project <example>
-devflow biz-flow check --project <example> --stage entries
-devflow biz-flow prepare --project <example> --confirm
+src/test/biz_flow_doc_generator/example/user_login/
+├── app.py        # 示例源码（静态扫描，不执行）
+└── analysis.py   # 时序图、矩阵、生命线、review 与 gap 对账
 ```
 
-按 references/behavior-evidence.md 与 references/agent-orchestration.md 读取实际 schema、冻结事实和提交快照。当前 Python 适配器对部分条件出口、动态内存对象和未知调用会保留关键 gaps；应报告具体缺口，不能复制旧图或改写源码规避门禁。只有事实完整且真实宿主任务完成后，才可 collect、check、verify、verify、accept。prepare 不代表已完成。
+重新生成并校验：
 
-缺失事实的补证使用独立 evidence_request。CLI 证明并重建后创建替换运行，必须重新执行全部任务。当前 analysis.resolutions 可解释适配器已证明的正常完成、误判和非业务决策行，格式和证据要求见 behavior-evidence.md；不能以说明替代未知事实。旧字符串 outcomes、复制事实数组、旧锁和旧回执不转换。未支持语义保留未决；不宣称整体完成，不推进基线。
+```text
+python src/test/biz_flow_doc_generator/test_example_sample.py
+```
+
+示例绑定示例源码的冻结事实与片段哈希，供阅读层和来源校验器复核；它只展示文档样式，未提交 6.11.0 的完整 `interaction_coverage`、`interactions` 和协调者复核。没有宿主回执与 `verify`/`accept` 记录，**不能作为验收证据**，也不能复制回真实项目的 `docs/biz-flow/`（真实文档只能由 `collect` 在通过 `check`、两次 `verify`、`accept` 后写入）。实际数据库读写的交互标记与来源证明结构参见 [预约名额取证示例](../../references/appointment-capacity.md)。
+
+真实项目的模块文件名必须是 `NN-业务对象及核心职责概括.md`，由总览模块清单/CLI 生成；本示例的文件名符合该规则。

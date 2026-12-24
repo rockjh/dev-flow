@@ -1,0 +1,26 @@
+sequenceDiagram
+    autonumber
+    actor U as 申请人
+    participant O as 订单服务
+    participant D as 退款记录表
+    activate U
+    U->>O: 提交退款申请
+    activate O
+    loop 每笔待校验明细
+        O->>D: 读取退款明细
+        activate D
+        alt 校验通过
+            O->>D: 写入退款单
+            D-->>O: 返回写入结果
+            opt 命中人工复核
+                O->>D: 写入复核任务
+                D-->>O: 返回入队结果
+            end
+        else 需要补充材料
+            O->>D: 记录缺失材料
+        end
+        deactivate D
+    end
+    O-->>U: 返回处理结果
+    deactivate O
+    deactivate U

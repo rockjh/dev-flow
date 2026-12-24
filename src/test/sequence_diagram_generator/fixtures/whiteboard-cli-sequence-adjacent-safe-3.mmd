@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant A as 调用方
+    participant B as 服务方
+    participant C as 下游
+    activate A
+    activate B
+    A->>B: 请求1
+    B-->>A: 返回1
+    deactivate B
+    A->>C: 跨列查询1
+    activate C
+    C-->>A: 跨列结果1
+    deactivate C
+    Note right of B: 阶段1边界
+    activate B
+    A->>B: 请求2
+    B-->>A: 返回2
+    deactivate B
+    A->>C: 跨列查询2
+    activate C
+    C-->>A: 跨列结果2
+    deactivate C
+    Note right of B: 阶段2边界
+    activate B
+    A->>B: 请求3
+    B-->>A: 返回3
+    deactivate B
+    deactivate A

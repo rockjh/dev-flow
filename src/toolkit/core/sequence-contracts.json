@@ -1,7 +1,7 @@
 {
   "sequence-diagram-generator.project-context": {
     "contract": "sequence-diagram-generator.project-context",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -33,7 +33,7 @@
   },
   "sequence-diagram-generator.source-file": {
     "contract": "sequence-diagram-generator.source-file",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -43,9 +43,6 @@
         "digest": {
           "type": "string"
         },
-        "language": {
-          "type": "string"
-        },
         "size": {
           "type": "integer"
         }
@@ -53,7 +50,6 @@
       "required": [
         "path",
         "digest",
-        "language",
         "size"
       ],
       "additionalProperties": false
@@ -61,7 +57,7 @@
   },
   "sequence-diagram-generator.source-snapshot": {
     "contract": "sequence-diagram-generator.source-snapshot",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -79,24 +75,20 @@
         },
         "git_dirty": {
           "type": "boolean"
-        },
-        "config_digest": {
-          "type": "string"
         }
       },
       "required": [
         "files",
         "fingerprint",
         "git_commit",
-        "git_dirty",
-        "config_digest"
+        "git_dirty"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.requirement-input": {
     "contract": "sequence-diagram-generator.requirement-input",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -120,7 +112,7 @@
   },
   "sequence-diagram-generator.requirement-segment": {
     "contract": "sequence-diagram-generator.requirement-segment",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -148,7 +140,7 @@
   },
   "sequence-diagram-generator.input-segment": {
     "contract": "sequence-diagram-generator.input-segment",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -176,7 +168,7 @@
   },
   "sequence-diagram-generator.requirement-snapshot": {
     "contract": "sequence-diagram-generator.requirement-snapshot",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -227,7 +219,7 @@
   },
   "sequence-diagram-generator.input-snapshot": {
     "contract": "sequence-diagram-generator.input-snapshot",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -276,65 +268,9 @@
       "additionalProperties": false
     }
   },
-  "sequence-diagram-generator.adapter-capabilities": {
-    "contract": "sequence-diagram-generator.adapter-capabilities",
-    "schema_version": "4",
-    "document": {
-      "type": "object",
-      "properties": {
-        "language": {
-          "type": "string"
-        },
-        "parser": {
-          "type": "string"
-        },
-        "parser_version": {
-          "type": "string"
-        },
-        "grammar_version": {
-          "type": "string"
-        },
-        "syntax": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "registrations": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "boundaries": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "verified_fixtures": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
-      },
-      "required": [
-        "language",
-        "parser",
-        "parser_version",
-        "grammar_version",
-        "syntax",
-        "registrations",
-        "boundaries",
-        "verified_fixtures"
-      ],
-      "additionalProperties": false
-    }
-  },
   "sequence-diagram-generator.evidence": {
     "contract": "sequence-diagram-generator.evidence",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -378,7 +314,7 @@
   },
   "sequence-diagram-generator.source-symbol": {
     "contract": "sequence-diagram-generator.source-symbol",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -429,7 +365,7 @@
   },
   "sequence-diagram-generator.analysis-scope": {
     "contract": "sequence-diagram-generator.analysis-scope",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -449,7 +385,7 @@
   },
   "sequence-diagram-generator.call-context": {
     "contract": "sequence-diagram-generator.call-context",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -480,7 +416,7 @@
   },
   "sequence-diagram-generator.control-node": {
     "contract": "sequence-diagram-generator.control-node",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -552,7 +488,7 @@
   },
   "sequence-diagram-generator.flow-step": {
     "contract": "sequence-diagram-generator.flow-step",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -638,7 +574,7 @@
   },
   "sequence-diagram-generator.external-operation": {
     "contract": "sequence-diagram-generator.external-operation",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -691,7 +627,7 @@
   },
   "sequence-diagram-generator.coverage-gap": {
     "contract": "sequence-diagram-generator.coverage-gap",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -734,7 +670,7 @@
   },
   "sequence-diagram-generator.sequence-step": {
     "contract": "sequence-diagram-generator.sequence-step",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -750,7 +686,7 @@
   },
   "sequence-diagram-generator.sequence-arm": {
     "contract": "sequence-diagram-generator.sequence-arm",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -784,7 +720,7 @@
   },
   "sequence-diagram-generator.sequence-block": {
     "contract": "sequence-diagram-generator.sequence-block",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -822,7 +758,7 @@
   },
   "sequence-diagram-generator.source-order": {
     "contract": "sequence-diagram-generator.source-order",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -853,7 +789,7 @@
   },
   "sequence-diagram-generator.control-flow-edge": {
     "contract": "sequence-diagram-generator.control-flow-edge",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -888,7 +824,7 @@
   },
   "sequence-diagram-generator.scope-analysis": {
     "contract": "sequence-diagram-generator.scope-analysis",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -971,7 +907,7 @@
   },
   "sequence-diagram-generator.flow-model": {
     "contract": "sequence-diagram-generator.flow-model",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -983,55 +919,18 @@
         },
         "source_fingerprint": {
           "type": "string"
-        },
-        "adapter_fingerprint": {
-          "type": "string"
         }
       },
       "required": [
         "scopes",
-        "source_fingerprint",
-        "adapter_fingerprint"
-      ],
-      "additionalProperties": false
-    }
-  },
-  "sequence-diagram-generator.discovery-catalog": {
-    "contract": "sequence-diagram-generator.discovery-catalog",
-    "schema_version": "4",
-    "document": {
-      "type": "object",
-      "properties": {
-        "symbols": {
-          "type": "array",
-          "items": {
-            "$ref": "sequence-diagram-generator.source-symbol"
-          }
-        },
-        "gaps": {
-          "type": "array",
-          "items": {
-            "$ref": "sequence-diagram-generator.coverage-gap"
-          }
-        },
-        "capabilities": {
-          "type": "array",
-          "items": {
-            "$ref": "sequence-diagram-generator.adapter-capabilities"
-          }
-        }
-      },
-      "required": [
-        "symbols",
-        "gaps",
-        "capabilities"
+        "source_fingerprint"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.requirement": {
     "contract": "sequence-diagram-generator.requirement",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1087,7 +986,7 @@
   },
   "sequence-diagram-generator.requirement-link": {
     "contract": "sequence-diagram-generator.requirement-link",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1117,7 +1016,7 @@
   },
   "sequence-diagram-generator.proposed-step": {
     "contract": "sequence-diagram-generator.proposed-step",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1191,7 +1090,7 @@
   },
   "sequence-diagram-generator.proposed-control": {
     "contract": "sequence-diagram-generator.proposed-control",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1236,7 +1135,7 @@
   },
   "sequence-diagram-generator.business-label": {
     "contract": "sequence-diagram-generator.business-label",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1269,7 +1168,7 @@
   },
   "sequence-diagram-generator.semantic-annotations": {
     "contract": "sequence-diagram-generator.semantic-annotations",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1344,7 +1243,7 @@
   },
   "sequence-diagram-generator.host-task": {
     "contract": "sequence-diagram-generator.host-task",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1385,7 +1284,7 @@
   },
   "sequence-diagram-generator.task-package": {
     "contract": "sequence-diagram-generator.task-package",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1398,9 +1297,6 @@
           "items": {
             "$ref": "sequence-diagram-generator.host-task"
           }
-        },
-        "model_hash": {
-          "type": "string"
         },
         "requirement_hash": {
           "type": "string"
@@ -1418,8 +1314,8 @@
         "scope_fingerprint": {
           "type": "string"
         },
-        "facts": {
-          "$ref": "sequence-diagram-generator.flow-model"
+        "source_fingerprint": {
+          "type": "string"
         },
         "requirements": {
           "anyOf": [
@@ -1441,7 +1337,7 @@
           "type": "string"
         },
         "protocol_version": {
-          "const": 4
+          "const": 7
         },
         "submission_contract": {
           "type": "string"
@@ -1456,12 +1352,11 @@
       "required": [
         "run_id",
         "tasks",
-        "model_hash",
         "requirement_hash",
         "execution_mode",
         "execution_approval",
         "scope_fingerprint",
-        "facts",
+        "source_fingerprint",
         "requirements",
         "source_project",
         "source_commit",
@@ -1475,7 +1370,7 @@
   },
   "sequence-diagram-generator.host-receipt": {
     "contract": "sequence-diagram-generator.host-receipt",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1592,7 +1487,7 @@
   },
   "sequence-diagram-generator.host-task-result": {
     "contract": "sequence-diagram-generator.host-task-result",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1618,6 +1513,12 @@
         "attempt": {
           "type": "integer",
           "minimum": 1
+        },
+        "analyses": {
+          "type": "array",
+          "items": {
+            "$ref": "sequence-diagram-generator.scope-analysis"
+          }
         }
       },
       "required": [
@@ -1625,14 +1526,15 @@
         "annotations",
         "evidence_queries",
         "diagnostics",
-        "attempt"
+        "attempt",
+        "analyses"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.host-active-observation": {
     "contract": "sequence-diagram-generator.host-active-observation",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1681,7 +1583,7 @@
   },
   "sequence-diagram-generator.host-submission": {
     "contract": "sequence-diagram-generator.host-submission",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1738,7 +1640,7 @@
   },
   "sequence-diagram-generator.host-execution-report": {
     "contract": "sequence-diagram-generator.host-execution-report",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1802,7 +1704,7 @@
   },
   "sequence-diagram-generator.rule-result": {
     "contract": "sequence-diagram-generator.rule-result",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1826,7 +1728,7 @@
   },
   "sequence-diagram-generator.validation-report": {
     "contract": "sequence-diagram-generator.validation-report",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1852,7 +1754,7 @@
   },
   "sequence-diagram-generator.requirement-report": {
     "contract": "sequence-diagram-generator.requirement-report",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1894,7 +1796,7 @@
   },
   "sequence-diagram-generator.diagram-position": {
     "contract": "sequence-diagram-generator.diagram-position",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1925,7 +1827,7 @@
   },
   "sequence-diagram-generator.scene-document": {
     "contract": "sequence-diagram-generator.scene-document",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1968,7 +1870,7 @@
   },
   "sequence-diagram-generator.document-bundle": {
     "contract": "sequence-diagram-generator.document-bundle",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -1999,7 +1901,7 @@
   },
   "sequence-diagram-generator.render-report": {
     "contract": "sequence-diagram-generator.render-report",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2042,7 +1944,7 @@
   },
   "sequence-diagram-generator.verification-record": {
     "contract": "sequence-diagram-generator.verification-record",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2082,7 +1984,7 @@
   },
   "sequence-diagram-generator.artifact-digest": {
     "contract": "sequence-diagram-generator.artifact-digest",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2102,7 +2004,7 @@
   },
   "sequence-diagram-generator.workspace-guard": {
     "contract": "sequence-diagram-generator.workspace-guard",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2129,7 +2031,7 @@
   },
   "sequence-diagram-generator.run-manifest": {
     "contract": "sequence-diagram-generator.run-manifest",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2180,15 +2082,12 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 4
+          "const": 7
         },
         "source_fingerprint": {
           "type": "string"
         },
         "requirement_hash": {
-          "type": "string"
-        },
-        "adapter_fingerprint": {
           "type": "string"
         },
         "expected_baseline_digest": {
@@ -2226,6 +2125,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "delivery_type": {
+          "type": "string"
         }
       },
       "required": [
@@ -2241,7 +2143,6 @@
         "schema_version",
         "source_fingerprint",
         "requirement_hash",
-        "adapter_fingerprint",
         "expected_baseline_digest",
         "selected_ids",
         "artifacts",
@@ -2249,14 +2150,15 @@
         "created_at",
         "source_kind",
         "input_hash",
-        "selected_segment_ids"
+        "selected_segment_ids",
+        "delivery_type"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.generated-asset": {
     "contract": "sequence-diagram-generator.generated-asset",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2280,7 +2182,7 @@
   },
   "sequence-diagram-generator.accepted-baseline": {
     "contract": "sequence-diagram-generator.accepted-baseline",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2309,6 +2211,9 @@
             "$ref": "sequence-diagram-generator.generated-asset"
           }
         },
+        "source_commit": {
+          "type": "string"
+        },
         "skill": {
           "type": "string"
         },
@@ -2327,6 +2232,7 @@
         "scope_fingerprint",
         "verified_digest",
         "generated_assets",
+        "source_commit",
         "skill",
         "skill_version",
         "artifact_root"
@@ -2336,7 +2242,7 @@
   },
   "sequence-diagram-generator.commit-file": {
     "contract": "sequence-diagram-generator.commit-file",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2368,7 +2274,7 @@
   },
   "sequence-diagram-generator.commit-plan": {
     "contract": "sequence-diagram-generator.commit-plan",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2408,7 +2314,7 @@
   },
   "sequence-diagram-generator.commit-journal": {
     "contract": "sequence-diagram-generator.commit-journal",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2439,7 +2345,7 @@
   },
   "sequence-diagram-generator.init-request": {
     "contract": "sequence-diagram-generator.init-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2455,7 +2361,7 @@
   },
   "sequence-diagram-generator.discover-request": {
     "contract": "sequence-diagram-generator.discover-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2516,7 +2422,7 @@
   },
   "sequence-diagram-generator.prepare-request": {
     "contract": "sequence-diagram-generator.prepare-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2527,14 +2433,11 @@
           "type": "string",
           "pattern": "^[0-9a-f]{32}$"
         },
-        "selected_entry_ids": {
+        "selected_entries": {
           "type": "array",
           "items": {
             "type": "string"
           }
-        },
-        "all_entries": {
-          "type": "boolean"
         },
         "confirm": {
           "type": "boolean"
@@ -2558,8 +2461,7 @@
       "required": [
         "project",
         "run_id",
-        "selected_entry_ids",
-        "all_entries",
+        "selected_entries",
         "confirm",
         "execution_mode",
         "execution_approval",
@@ -2571,7 +2473,7 @@
   },
   "sequence-diagram-generator.collect-request": {
     "contract": "sequence-diagram-generator.collect-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2596,7 +2498,7 @@
   },
   "sequence-diagram-generator.check-request": {
     "contract": "sequence-diagram-generator.check-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2625,7 +2527,7 @@
   },
   "sequence-diagram-generator.verify-request": {
     "contract": "sequence-diagram-generator.verify-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2646,7 +2548,7 @@
   },
   "sequence-diagram-generator.accept-request": {
     "contract": "sequence-diagram-generator.accept-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2667,7 +2569,7 @@
   },
   "sequence-diagram-generator.domain-command-result": {
     "contract": "sequence-diagram-generator.domain-command-result",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2689,7 +2591,7 @@
   },
   "sequence-diagram-generator.board-node": {
     "contract": "sequence-diagram-generator.board-node",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2760,7 +2662,7 @@
   },
   "sequence-diagram-generator.board-connector": {
     "contract": "sequence-diagram-generator.board-connector",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2803,7 +2705,7 @@
   },
   "sequence-diagram-generator.native-board-scene": {
     "contract": "sequence-diagram-generator.native-board-scene",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2852,7 +2754,7 @@
   },
   "sequence-diagram-generator.native-board-bundle": {
     "contract": "sequence-diagram-generator.native-board-bundle",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2879,7 +2781,7 @@
   },
   "sequence-diagram-generator.native-style-binding": {
     "contract": "sequence-diagram-generator.native-style-binding",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2903,7 +2805,7 @@
   },
   "sequence-diagram-generator.native-node-style": {
     "contract": "sequence-diagram-generator.native-node-style",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -2951,7 +2853,7 @@
   },
   "sequence-diagram-generator.reference-bundle": {
     "contract": "sequence-diagram-generator.reference-bundle",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3005,7 +2907,7 @@
   },
   "sequence-diagram-generator.published-object": {
     "contract": "sequence-diagram-generator.published-object",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3034,9 +2936,65 @@
       "additionalProperties": false
     }
   },
+  "sequence-diagram-generator.native-geometry-report": {
+    "contract": "sequence-diagram-generator.native-geometry-report",
+    "schema_version": "7",
+    "document": {
+      "type": "object",
+      "properties": {
+        "scene_id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "preview_path": {
+          "type": "string"
+        },
+        "preview_digest": {
+          "type": "string"
+        },
+        "placement_digest": {
+          "type": "string"
+        },
+        "tool_reference": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "text_crossings": {
+          "type": "integer"
+        },
+        "text_overlaps": {
+          "type": "integer"
+        },
+        "clipped_text": {
+          "type": "integer"
+        },
+        "small_text": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scene_id",
+        "target",
+        "preview_path",
+        "preview_digest",
+        "placement_digest",
+        "tool_reference",
+        "status",
+        "text_crossings",
+        "text_overlaps",
+        "clipped_text",
+        "small_text"
+      ],
+      "additionalProperties": false
+    }
+  },
   "sequence-diagram-generator.board-export": {
     "contract": "sequence-diagram-generator.board-export",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3075,6 +3033,26 @@
         },
         "comparison_reference": {
           "type": "string"
+        },
+        "local_geometry_report": {
+          "anyOf": [
+            {
+              "$ref": "sequence-diagram-generator.native-geometry-report"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "online_geometry_report": {
+          "anyOf": [
+            {
+              "$ref": "sequence-diagram-generator.native-geometry-report"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3089,14 +3067,16 @@
         "remote_preview_digest",
         "visual_review_reference",
         "visual_review_passed",
-        "comparison_reference"
+        "comparison_reference",
+        "local_geometry_report",
+        "online_geometry_report"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.publication-manifest": {
     "contract": "sequence-diagram-generator.publication-manifest",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3154,6 +3134,28 @@
           "items": {
             "$ref": "sequence-diagram-generator.published-object"
           }
+        },
+        "original_delivery_type": {
+          "type": "string"
+        },
+        "delivery_type": {
+          "type": "string"
+        },
+        "publication_method": {
+          "type": "string"
+        },
+        "type_change_selection": {
+          "type": "string"
+        },
+        "delivery_report": {
+          "anyOf": [
+            {
+              "$ref": "sequence-diagram-generator.delivery-report"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -3171,14 +3173,19 @@
         "diagnostics",
         "parent_publication_id",
         "expected_remote_digest",
-        "owned_objects"
+        "owned_objects",
+        "original_delivery_type",
+        "delivery_type",
+        "publication_method",
+        "type_change_selection",
+        "delivery_report"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.publication-receipt": {
     "contract": "sequence-diagram-generator.publication-receipt",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3229,6 +3236,21 @@
           "items": {
             "type": "string"
           }
+        },
+        "type_change_selection": {
+          "type": "string"
+        },
+        "original_delivery_type": {
+          "type": "string"
+        },
+        "delivery_type": {
+          "type": "string"
+        },
+        "publication_method": {
+          "type": "string"
+        },
+        "observed_delivery_type": {
+          "type": "string"
         }
       },
       "required": [
@@ -3244,14 +3266,19 @@
         "status",
         "remote_precondition_digest",
         "remote_after_digest",
-        "write_tool_references"
+        "write_tool_references",
+        "type_change_selection",
+        "original_delivery_type",
+        "delivery_type",
+        "publication_method",
+        "observed_delivery_type"
       ],
       "additionalProperties": false
     }
   },
   "sequence-diagram-generator.publish-request": {
     "contract": "sequence-diagram-generator.publish-request",
-    "schema_version": "4",
+    "schema_version": "7",
     "document": {
       "type": "object",
       "properties": {
@@ -3293,6 +3320,15 @@
               "type": "null"
             }
           ]
+        },
+        "delivery_type": {
+          "type": "string"
+        },
+        "publication_method": {
+          "type": "string"
+        },
+        "type_change_selection": {
+          "type": "string"
         }
       },
       "required": [
@@ -3303,7 +3339,89 @@
         "write_scope",
         "execution_approval",
         "reference_path",
-        "receipt_path"
+        "receipt_path",
+        "delivery_type",
+        "publication_method",
+        "type_change_selection"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "sequence-diagram-generator.delivery-report": {
+    "contract": "sequence-diagram-generator.delivery-report",
+    "schema_version": "7",
+    "document": {
+      "type": "object",
+      "properties": {
+        "original_delivery_type": {
+          "type": "string"
+        },
+        "selected_delivery_type": {
+          "type": "string"
+        },
+        "delivered_delivery_type": {
+          "type": "string"
+        },
+        "original_type_match": {
+          "type": "boolean"
+        },
+        "selected_type_match": {
+          "type": "boolean"
+        },
+        "type_change_authorized": {
+          "type": "boolean"
+        },
+        "local_structure": {
+          "type": "string"
+        },
+        "local_render": {
+          "type": "string"
+        },
+        "local_geometry": {
+          "type": "string"
+        },
+        "online_structure": {
+          "type": "string"
+        },
+        "online_geometry": {
+          "type": "string"
+        },
+        "online_type": {
+          "type": "string"
+        },
+        "online_accepted": {
+          "type": "boolean"
+        },
+        "original_goal_complete": {
+          "type": "boolean"
+        },
+        "independent_delivery_accepted": {
+          "type": "boolean"
+        },
+        "blockers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "original_delivery_type",
+        "selected_delivery_type",
+        "delivered_delivery_type",
+        "original_type_match",
+        "selected_type_match",
+        "type_change_authorized",
+        "local_structure",
+        "local_render",
+        "local_geometry",
+        "online_structure",
+        "online_geometry",
+        "online_type",
+        "online_accepted",
+        "original_goal_complete",
+        "independent_delivery_accepted",
+        "blockers"
       ],
       "additionalProperties": false
     }

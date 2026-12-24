@@ -8,13 +8,18 @@ import hashlib
 import json
 import os
 import xml.etree.ElementTree as ET
+from dataclasses import replace
 from pathlib import Path
 from ..core.artifacts import write_json, state_root
 from ..core.redaction import redact
-from ..core.sequence import Activations, TECHNICAL_ROLES, participant_declaration, validate_sequence
+from ..core.sequence import (Activations, TECHNICAL_ROLES, ensure_sequence_layout, participant_declaration,
+                             validate_sequence, wrap_sequence_labels)
 from ..core.schema import BIZ_FLOW_MODULE_MAP_SCHEMA, BIZ_FLOW_SCHEMA_VERSION, validate_schema
 from .models import EntryPoint, ScanResult
-from .evidence import FACT_ARRAYS, digest, trim_cache
+from .evidence import FACT_ARRAYS, canonical_source_hash, digest, trim_cache
+from .git import committed_text
+from .activation import normalize_business_activations
+from .sequence_spacing import add_preactivation_headroom
 
 
 # Renderer work is keyed by diagram content.  A process-local cache keeps
@@ -28,13 +33,149 @@ def confirmation_signature(markdown):
     modules = sorted((name, file, tuple(sorted(_split_entry_ids(ids)))) for name, file, ids in re.findall(
         r'<!--\s*devflow:module\s+name="([^"]+)"\s+file="([^"]+)"\s+entries="([^"]*)"\s*-->', markdown))
     exclusions = sorted(re.findall(r'<!--\s*devflow:exclude\s+id="([^"]+)"\s+reason="([^"]+)"\s+evidence="([^"]+)"\s*-->', markdown))
-    return digest([commit[1] if commit else None, fingerprint[1] if fingerprint else None, modules, exclusions])
+    assessments, _ = _registration_assessments(markdown)
+    return digest([commit[1] if commit else None, fingerprint[1] if fingerprint else None,
+                   modules, exclusions, assessments])
 
 
 def confirmation_valid(markdown):
     binding = re.search(r'<!-- devflow:confirmation value="([^"]+)" -->', markdown)
     return bool(binding and binding[1] == confirmation_signature(markdown)
                 and "<!-- devflow:module-confirmed -->" in markdown)
+
+
+def registration_assessment_id(target_commit: str, file: str, line: int) -> str:
+    """生成与固定提交、注册位置绑定的复核 ID。"""
+    normalized = file.replace("\\", "/")
+    value = f"{target_commit}\0{normalized}\0{line}".encode("utf-8")
+    return "RA-" + hashlib.sha256(value).hexdigest()[:24]
+
+
+def _registration_assessments(markdown: str) -> tuple[list[dict], list[str]]:
+    marker = re.search(r"<!--\s*devflow:registration-assessments\s+(.+?)\s*-->", markdown)
+    if not marker:
+        return [], []
+    try:
+        value = json.loads(marker.group(1))
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return [], ["REGISTRATION_ASSESSMENTS_INVALID_JSON"]
+    if not isinstance(value, list):
+        return [], ["REGISTRATION_ASSESSMENTS_INVALID"]
+    invalid = any(not isinstance(item, dict) for item in value)
+    return [item for item in value if isinstance(item, dict)], ["REGISTRATION_ASSESSMENTS_INVALID"] if invalid else []
+
+
+def validate_registration_assessments(scan: ScanResult, markdown: str, *, require_complete: bool = False) -> dict:
+    """校验入口注册复核，并返回应用复核后的覆盖视图。
+
+    复核只允许关闭固定提交上、固定位置的候选注册；判定为入口时必须
+    重新 discover，不能在总览中直接追加业务入口。
+    """
+    assessments, errors = _registration_assessments(markdown)
+    gaps = {}
+    for item in scan.coverage_gaps:
+        if not isinstance(item, dict):
+            continue
+        try:
+            line = int(item.get("line", 0))
+        except (TypeError, ValueError):
+            line = 0
+        gaps[(str(item.get("file")), line)] = item
+    by_location: dict[tuple[str, int], dict] = {}
+    closed: set[tuple[str, int]] = set()
+    known_files = {str(item).replace("\\", "/") for item in scan.files}
+    for assessment in assessments:
+        file = str(assessment.get("file") or "").replace("\\", "/")
+        line = assessment.get("line")
+        location = (file, line if isinstance(line, int) else 0)
+        if location in by_location:
+            errors.append(f"REGISTRATION_ASSESSMENT_DUPLICATE: {file}:{line}")
+            continue
+        by_location[location] = assessment
+        expected_id = registration_assessment_id(scan.git.target, file, line) if isinstance(line, int) else ""
+        if assessment.get("assessment_id") != expected_id:
+            errors.append(f"REGISTRATION_ASSESSMENT_ID_INVALID: {file}:{line}")
+        if assessment.get("target_commit") != scan.git.target:
+            errors.append(f"REGISTRATION_ASSESSMENT_COMMIT_MISMATCH: {file}:{line}")
+        if assessment.get("source_fingerprint") != scan.source_fingerprint:
+            errors.append(f"REGISTRATION_ASSESSMENT_FINGERPRINT_MISMATCH: {file}:{line}")
+        if file not in known_files or not isinstance(line, int) or not 1 <= line <= scan.source_lines.get(file, 0):
+            errors.append(f"REGISTRATION_ASSESSMENT_LOCATION_INVALID: {file}:{line}")
+        reason = str(assessment.get("reason") or "").strip()
+        if not reason:
+            errors.append(f"REGISTRATION_ASSESSMENT_REASON_MISSING: {file}:{line}")
+        proofs = assessment.get("evidence_refs")
+        valid_proof = False
+        if not isinstance(proofs, list) or not proofs:
+            errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_MISSING: {file}:{line}")
+            proofs = []
+        assessment_proof_ids: set[str] = set()
+        for proof in proofs:
+            if not isinstance(proof, dict):
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_INVALID: {file}:{line}")
+                continue
+            required = {"evidence_id", "file", "line", "end_line", "content_hash", "declaration_id"}
+            if not required <= set(proof):
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_INVALID: {file}:{line}")
+                continue
+            if not str(proof.get("evidence_id") or "").strip() or not str(proof.get("declaration_id") or "").strip():
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_INVALID: {file}:{line}")
+                continue
+            proof_file = str(proof.get("file") or "").replace("\\", "/")
+            start, end = proof.get("line"), proof.get("end_line")
+            if (proof_file not in known_files or not isinstance(start, int) or not isinstance(end, int)
+                    or not 1 <= start <= end <= scan.source_lines.get(proof_file, 0)):
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_LOCATION_INVALID: {file}:{line}")
+                continue
+            try:
+                source = committed_text(scan.root, scan.git.target, proof_file)
+            except (OSError, RuntimeError, ValueError):
+                source = None
+            if source is None:
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_SOURCE_INVALID: {proof_file}")
+                continue
+            try:
+                content_hash = canonical_source_hash(source, start, end)
+            except ValueError:
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_LOCATION_INVALID: {file}:{line}")
+                continue
+            if content_hash != proof.get("content_hash"):
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_HASH_MISMATCH: {proof_file}:{start}")
+                continue
+            evidence_id = str(proof.get("evidence_id") or "")
+            if not evidence_id or evidence_id in assessment_proof_ids:
+                errors.append(f"REGISTRATION_ASSESSMENT_EVIDENCE_DUPLICATE: {file}:{line}")
+            assessment_proof_ids.add(evidence_id)
+            valid_proof = valid_proof or (proof_file == file and start <= line <= end if isinstance(line, int) else False)
+        conclusion = assessment.get("conclusion")
+        if conclusion == "entry":
+            errors.append(f"REGISTRATION_ASSESSMENT_ENTRY_REDISCOVER_REQUIRED: {file}:{line}")
+        elif conclusion == "not_an_entry" and valid_proof and location in gaps:
+            closed.add(location)
+        elif conclusion == "not_an_entry" and location not in gaps:
+            errors.append(f"REGISTRATION_ASSESSMENT_NOT_CANDIDATE: {file}:{line}")
+        elif conclusion not in {"entry", "not_an_entry"}:
+            errors.append(f"REGISTRATION_ASSESSMENT_CONCLUSION_INVALID: {file}:{line}")
+    for location in sorted(gaps):
+        if location not in by_location:
+            errors.append(f"REGISTRATION_ASSESSMENT_MISSING: {location[0]}:{location[1]}")
+    residual = [item for location, item in gaps.items() if location not in closed]
+    if require_complete and residual:
+        errors.append("REGISTRATION_COVERAGE_UNRESOLVED")
+    unresolved = [finding for finding in scan.unresolved
+                  if not any(location in closed and str(finding).startswith(f"{location[0]}:{location[1]}:")
+                             for location in gaps)]
+    audit = []
+    for item in scan.registration_audit:
+        copy = dict(item)
+        location = (str(copy.get("file")), int(copy.get("line", 0)))
+        if location in closed:
+            copy["status"] = "excluded"
+            copy["reason"] = "Agent 固定提交证据确认该注册不是业务入口"
+        audit.append(copy)
+    view = replace(scan, coverage_gaps=residual, unresolved=unresolved, registration_audit=audit)
+    return {"errors": sorted(set(errors)), "assessments": assessments, "closed": closed,
+            "residual": residual, "scan": view}
 
 
 def write_discovery(scan: ScanResult, docs_root: Path) -> tuple[Path, Path]:
@@ -88,9 +229,35 @@ def write_discovery(scan: ScanResult, docs_root: Path) -> tuple[Path, Path]:
     fingerprint = re.search(r'<!-- devflow:source-fingerprint value="([^"]+)" -->', reviewed)
     confirmed = bool(fingerprint and fingerprint[1] == scan.source_fingerprint
                      and f"Git 版本：{scan.git.target}\n" in reviewed and confirmation_valid(reviewed))
+    # 注册复核是持久化的协调输入，同时写入模块映射和总览注释；它不会
+    # 改写发现事实或静默新增入口。有效的 ``not_an_entry`` 复核会在清单中
+    # 体现为已关闭的覆盖缺口。
+    marker_commit = re.search(r"^Git 版本：([0-9a-f]+)$", reviewed, re.M)
+    marker_fingerprint = re.search(r'<!-- devflow:source-fingerprint value="([^"]+)" -->', reviewed)
+    same_snapshot = bool(marker_commit and marker_commit[1] == scan.git.target and marker_fingerprint
+                         and marker_fingerprint[1] == scan.source_fingerprint)
+    raw_assessments, marker_errors = _registration_assessments(reviewed)
+    if marker_errors:
+        raise ValueError("REGISTRATION_ASSESSMENT_INVALID: " + "; ".join(marker_errors))
+    if raw_assessments and same_snapshot:
+        assessment_result = validate_registration_assessments(scan, reviewed)
+        # ``entry`` 复核明确要求重建清单。discover 被调用后消费该指令并
+        # 写入新总览；它不能作为隐藏入口继续留在复核块中。
+        rediscover = any(item.get("conclusion") == "entry" for item in raw_assessments)
+        if assessment_result["errors"] and not rediscover:
+            raise ValueError("REGISTRATION_ASSESSMENT_INVALID: " + "; ".join(assessment_result["errors"]))
+        if not rediscover:
+            raw_assessments = assessment_result["assessments"]
+            scan = assessment_result["scan"]
+        else:
+            raw_assessments = []
+    elif not same_snapshot:
+        # 复核证据绑定源码快照。目标提交变化后从干净的注册复核开始，不能
+        # 继承旧结论。
+        raw_assessments = []
     mapping = {"schema_version": int(BIZ_FLOW_SCHEMA_VERSION), "source_fingerprint": scan.source_fingerprint,
         "effective_git": scan.git.target, "confirmed": confirmed, "modules": modules,
-        "exclusions": list(exclusions.values())}
+        "exclusions": list(exclusions.values()), "registration_assessments": raw_assessments}
     errors = validate_schema(BIZ_FLOW_MODULE_MAP_SCHEMA, mapping)
     if errors:
         raise ValueError("MODULE_MAP_INVALID: " + "; ".join(errors))
@@ -119,6 +286,9 @@ def write_discovery(scan: ScanResult, docs_root: Path) -> tuple[Path, Path]:
         f"模块划分状态：{'已确认' if confirmed else '待用户确认'}", "", *readable_inventory(scan, mapping),
         "", analysis_status_overview(scan, mapping, docs_root),
         "", "<!-- devflow:machine-map -->", *directives]
+    if raw_assessments:
+        lines.append("<!-- devflow:registration-assessments " + json.dumps(raw_assessments, ensure_ascii=False, sort_keys=True)
+                    .replace("<", "\\u003c").replace(">", "\\u003e") + " -->")
     if confirmed:
         lines.append("<!-- devflow:module-confirmed -->")
         lines.append(f'<!-- devflow:confirmation value="{confirmation_signature(chr(10).join(lines))}" -->')
@@ -130,120 +300,179 @@ def fact_index(facts):
     return {f["fact_id"]: f for array in FACT_ARRAYS for f in facts[array]}
 
 
+# 生命线显示预算：按显示宽度计算，CJK 记 2、其余记 1。
+# 单行放不下时在组件身份前折行，折行后每行不超过 _LIFELINE_LINE_WIDTH；
+# 预算只决定单行或折行，真实排版仍以 scripts/verify-layout.mjs 的浏览器测量为准。
+_LIFELINE_SINGLE_LINE = 40
+_LIFELINE_LINE_WIDTH = 24
+_LIFELINE_LABEL_CHARS = 16
+_BARE_ARM_KEYWORDS = {"else", "and"}
+_DECLARATION_RE = re.compile(r"^(\s*)(participant|actor)\s+(\S+)\s+as\s+(.*)$")
+
+
+def _is_wide(char: str) -> bool:
+    code = ord(char)
+    return (0x1100 <= code <= 0x115F or 0x2E80 <= code <= 0xA4CF or 0xAC00 <= code <= 0xD7A3
+            or 0xF900 <= code <= 0xFAFF or 0xFE30 <= code <= 0xFE6F or 0xFF00 <= code <= 0xFF60
+            or 0xFFE0 <= code <= 0xFFE6 or 0x20000 <= code <= 0x3FFFD)
+
+
+def _display_width(text: str) -> int:
+    return sum(2 if _is_wide(char) else 1 for char in text)
+
+
+def _identity_tokens(text: str) -> list[str]:
+    """按中文单字、ASCII 词和连字符切分，优先在语义边界折行。"""
+    tokens = re.findall(r"[\u3400-\u9fff]|[^\u3400-\u9fff\s]+", text)
+    result: list[str] = []
+    for token in tokens:
+        if len(token) <= 1 or all(_is_wide(char) for char in token):
+            result.append(token)
+            continue
+        # 长 ASCII 标识优先按连字符拆，避免把单词从中间截断。
+        parts = re.findall(r"[^-]+-?", token) if "-" in token else [token]
+        result.extend(parts)
+    return result
+
+
+def _wrap_identity(text: str, max_chars: int, max_width: int) -> list[str]:
+    """折行时保留完整身份：不拆 ASCII 词、不在词中间断开、不产生空片段。"""
+    chunks: list[str] = []
+    current, width = "", 0
+    for token in _identity_tokens(text):
+        if not token:
+            continue
+        token_width = _display_width(token)
+        if token_width > max_width or len(token) > max_chars:
+            # 单个超长 token 只能在字符边界切分，保证仍可渲染。
+            if current:
+                chunks.append(current)
+                current, width = "", 0
+            for char in token:
+                size = 2 if _is_wide(char) else 1
+                if current and (width + size > max_width or len(current) + 1 > max_chars):
+                    chunks.append(current)
+                    current, width = "", 0
+                current += char
+                width += size
+            continue
+        if current and (width + token_width > max_width or len(current) + len(token) > max_chars):
+            chunks.append(current)
+            current, width = "", 0
+        current += token
+        width += token_width
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def display_lifeline(lifeline) -> str:
+    """业务标签与源码身份：单行放得下就用单行，否则按显示宽度折行。"""
+    name = str(lifeline.get("name") or "").strip()
+    label = str(lifeline.get("label") or "").strip()
+    if not label:
+        return "<br/>".join(_wrap_identity(name, _LIFELINE_LINE_WIDTH, _LIFELINE_LINE_WIDTH))
+    if _display_width(label) + _display_width(name) + 2 <= _LIFELINE_SINGLE_LINE:
+        return f"{label}（{name}）"
+    wrapped = (_wrap_identity(label, _LIFELINE_LABEL_CHARS, _LIFELINE_LINE_WIDTH)
+               + _wrap_identity(name, _LIFELINE_LINE_WIDTH, _LIFELINE_LINE_WIDTH))
+    return "<br/>".join(wrapped)
+
+
+def business_diagram(flow, diagram) -> str:
+    """按生命线身份重写参与者显示名；证据注释与其他结构行原样保留。"""
+    identities = {str(item.get("alias") or "").strip(): item for item in flow.get("lifelines") or []}
+    # 生成侧先消除同一 alias 的重复嵌套与无边界碎片窗口，再做折行和布局。
+    diagram = normalize_business_activations(diagram)
+    lines = []
+    for line in str(diagram).replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        match = _DECLARATION_RE.match(line)
+        lifeline = identities.get(match[3]) if match else None
+        display = display_lifeline(lifeline) if lifeline else ""
+        if match and display:
+            lines.append(f"{match[1]}{match[2]} {match[3]} as {display}")
+        elif line.strip() in _BARE_ARM_KEYWORDS:
+            # 无标签控制臂在 Mermaid 中合法，确定性渲染子集要求可校验的标签。
+            lines.append(f"{line} 其他条件")
+        else:
+            lines.append(line)
+    rendered = wrap_sequence_labels("\n".join(lines), participants=False)
+    rendered = ensure_sequence_layout(rendered)
+    # 顶部预激活在 Mermaid 中紧贴参与者框底；用原生透明背景层留出安全间距。
+    return add_preactivation_headroom(rendered).strip("\n")
+
+
+def _business_cell(value) -> str:
+    """GFM 单元格：换行转 <br/>，竖线转义，避免打断表体。"""
+    return str(value).replace("\r", " ").replace("\n", "<br/>").replace("|", "\\|")
+
+
+def business_rows(rows) -> list:
+    """阅读层表格只接受业务分支行；技术守卫行保留在分析层参与对账。"""
+    return [row for row in rows or [] if str(row.get("visibility") or "business") == "business"]
+
+
+def _business_matrix(rows) -> list[str]:
+    lines = ["| 业务条件 | 执行行为 | 业务结果 |", "| --- | --- | --- |"]
+    for row in rows:
+        evidence = " ".join(f"<!-- evidence:{ref} -->" for ref in row.get("evidence_refs") or [])
+        lines.append("| {condition} | {behavior} | {result} {evidence} |".format(
+            condition=_business_cell(row["condition"]), behavior=_business_cell(row["behavior"]),
+            result=_business_cell(row["result"]), evidence=evidence).rstrip())
+    return lines
+
+
+def _render_business_entry(facts, analysis) -> str:
+    """阅读层文档：业务总览加子流程，证据留在结构与注释里。"""
+    flow = analysis["business_flow"]
+    review = analysis["review"]
+    presentation = flow.get("presentation") or {}
+    sections = []
+    if presentation:
+        sections.append((None, presentation.get("overview") or flow))
+        for index, child in enumerate(presentation.get("subflows") or [], start=1):
+            sections.append((index, child))
+    else:
+        sections.append((None, flow))
+    lines = [f'<!-- biz-flow-entry: {facts["entry_id"]} -->', f'## {flow["title"]}', "",
+             f'入口描述：{review["trigger"]["text"]}', "",
+             f'业务功能：{review["purpose"]["text"]}', ""]
+    for index, section in sections:
+        if index is not None:
+            lines += [f"### {index}. {section['title']}", "", str(section["purpose"]), ""]
+        rows = business_rows(section.get("matrix") or [])
+        lines += ["```mermaid", business_diagram(flow, section.get("diagram") or flow["diagram"]), "```", ""]
+        if rows:
+            lines += [*_business_matrix(rows), ""]
+    lines += ["验证范围：阅读层与已核对源码证据逐步对账；静态可达表示在所列条件下可能执行。", ""]
+    return "\n".join(lines)
+
+
+def _validate_diagrams(rendered: str) -> None:
+    """生成阶段只做确定性结构校验；外部渲染器由 check/verify 的渲染门禁负责。"""
+    for diagram in re.findall(r"```mermaid\n(.*?)```", rendered, re.S):
+        errors = _validate_mermaid(diagram, render=False)
+        if errors:
+            raise ValueError("MERMAID_INVALID: " + "; ".join(errors))
+
+
 def render_entry(facts, analysis, *, validate_diagram=True):
+    if analysis.get("business_flow"):
+        rendered = _render_business_entry(facts, analysis)
+        if validate_diagram:
+            _validate_diagrams(rendered)
+        return rendered
+    # annotations 模式只保留事实矩阵，不再生成技术时序图；业务时序图统一
+    # 由 business_flow 渲染，避免文档里混入两套图。
     annotations = {a["target_id"]: a for a in analysis["annotations"]}
-    items = fact_index(facts)
     label = lambda identifier: _mermaid_text(annotations[identifier]["text"])
-    participants = facts["participants"]
-    aliases = {p["identity"]: f"A{i}" for i, p in enumerate(participants)}
-    fallback = next((aliases[p["identity"]] for p in participants if p["role"] == "service"), "A0")
-    caller = next((aliases[p["identity"]] for p in participants if p["role"] == "caller"), fallback)
+    arm_names = {"false": "条件不成立", "true": "条件成立", "rejected": "任务被拒绝", "accepted": "任务已提交",
+                 "left_true": "前置条件成立", "left_false": "前置条件不成立"}
     lines = [f'<!-- biz-flow-entry: {facts["entry_id"]} -->',
         f'## {facts["registration"]["business_name"]}', "",
         f'入口描述：{analysis["review"]["trigger"]["text"]}', "",
-        f'业务功能：{analysis["review"]["purpose"]["text"]}', "", "```mermaid", "sequenceDiagram", "autonumber"]
-    for p in participants:
-        name = label(p["participant_id"])
-        if p["role"] == "storage":
-            name = _mermaid_text(p["identity"]) + "（" + name + "）"
-        lines.append(participant_declaration(aliases[p["identity"]], name, p["role"]))
-    activations = Activations(lines, {aliases[p["identity"]] for p in participants if p["role"] in TECHNICAL_ROLES})
-    previous_phase = None
-    contexts = {}
-    senders = {}
-    local_calls = set()
-    control_indices = {}
-    control_stack = []
-    activation_scopes = {}
-    arm_names = {"false": "条件不成立", "true": "条件成立", "rejected": "任务被拒绝", "accepted": "任务已提交",
-                 "left_true": "前置条件成立", "left_false": "前置条件不成立"}
-    for position, step in enumerate(facts["flow"]):
-        fact = items[step["fact_id"]]
-        fid, kind = fact["fact_id"], step["kind"]
-        lines.append(f'%% devflow:step id="{step["step_id"]}" fact="{fid}" phase="{step["phase"]}"')
-        if step["phase"] != previous_phase:
-            if previous_phase is not None:
-                activations.boundary({"phase"})
-                activations.close("phase")
-            lines.append(f'Note over {fallback}: {"后台执行，入口未观察完成" if step["phase"] == "background" else "入口处理"}')
-            activations.open("phase", fallback)
-            previous_phase = step["phase"]
-        message = label(fid)
-        active = {identifier for identifier, _ in control_stack} | {guard for _, wrapped in control_stack for guard in wrapped}
-        guards = [identifier for identifier in step["controls"] if identifier in items
-                  and items[identifier] in facts["branches"] and identifier not in active]
-        if kind in {"control_else", "control_end"}:
-            guards = []
-        for identifier in guards:
-            index = step["controls"].index(identifier)
-            arm = step["controls"][index + 1] if index + 1 < len(step["controls"]) else ""
-            lines.append(f'opt {label(identifier)}，{arm_names.get(arm, "所列控制条件")}')
-        guard_activations = set(activations.active)
-        if kind == "control_start":
-            control = "loop" if fact["type"] in {"for_statement", "enhanced_for_statement", "while_statement", "do_statement", "synchronous_iteration", "For", "While"} else "opt" if fact["type"] in {"finally", "synchronized_statement"} else "alt"
-            if fact["type"] == "short_circuit":
-                message += "，" + arm_names[fact["details"]["arms"][0]]
-            lines.append(f'{control} {message}')
-            control_indices[fid] = 0
-            control_stack.append((fid, guards))
-            activation_scopes[fid] = set(activations.active)
-        elif kind == "control_else":
-            activations.boundary(activation_scopes[fid])
-            control_indices[fid] += 1
-            arm = step["arm"] or fact["details"]["arms"][min(control_indices[fid], len(fact["details"]["arms"]) - 1)]
-            arm_label = arm_names.get(arm, "无论前序结果均执行" if arm.startswith("finally") else "捕获所列异常" if arm.startswith("catch") else "其他条件")
-            lines.append(f'else {arm_label}')
-            lines.append(f'%% devflow:arm {arm}')
-        elif kind == "control_end":
-            activations.boundary(activation_scopes.pop(fid))
-            lines.append("end")
-            opened, wrapped = control_stack.pop()
-            if opened != fid:
-                raise ValueError("FLOW_CONTROL_NESTING_INVALID")
-            lines.extend("end" for _ in wrapped)
-        elif kind == "call":
-            target = aliases.get(fact["details"].get("target_owner", fact["details"]["receiver_type"]))
-            parent = aliases.get(fact["details"].get("sender_type"), contexts.get(fact["details"]["parent_context"], fallback))
-            contexts[fact["context_id"]] = target or parent
-            senders[fact["context_id"]] = parent
-            if target:
-                lines.append(f'{parent}->>{target}: {message}')
-                activations.open(fact["context_id"], target)
-            else:
-                local_calls.add(fact["context_id"])
-                lines.append(f'Note over {parent}: {message}')
-        elif kind == "return":
-            target = contexts.get(fact["context_id"], fallback)
-            parent = senders.get(fact["context_id"], fallback)
-            ending = "结束，异常按控制分支传播" if fact["details"].get("may_throw") else "返回"
-            lines.append(f'Note over {parent}: {message}{ending}' if fact["context_id"] in local_calls else f'{target}-->>{parent}: {message}{ending}')
-            activations.close(fact["context_id"])
-        elif kind == "persistence":
-            target = aliases[fact["details"]["resource_name"]]
-            lines.append(f'%% devflow:persistence id="{fid}"')
-            lines.append(f'{contexts.get(fact["context_id"], fallback)}->>{target}: {message}')
-            activations.open(fid, target)
-            activations.close(fid)
-        elif kind == "outcome":
-            owner = contexts.get(fact["context_id"], fallback)
-            if fact["type"] in {"entry_response", "normal_completion"} and step["phase"] == "entry":
-                lines.append(f'{owner}-->>{caller}: {message}')
-            else:
-                lines.append(f'Note over {owner}: {message}')
-        else:
-            lines.append(f'Note over {contexts.get(fact["context_id"], fallback)}: {message}')
-        if kind in {"control_start", "control_else"}:
-            following = facts["flow"][position + 1] if position + 1 < len(facts["flow"]) else None
-            if following and following["fact_id"] == fid and following["kind"] in {"control_else", "control_end"}:
-                # Empty arms have no actor bounds in Mermaid and can produce NaN coordinates.
-                lines.append(f'Note over {contexts.get(fact["context_id"], fallback)}: 此条件内无业务动作')
-        if kind != "control_start":
-            if guards:
-                activations.boundary(guard_activations)
-            lines.extend("end" for _ in guards)
-    activations.boundary({"phase"})
-    activations.close("phase")
-    lines += ["```", "", "| 业务行为与结果 | 执行阶段 | 适用条件 |", "| --- | --- | --- |"]
+        f'业务功能：{analysis["review"]["purpose"]["text"]}', "",
+        "| 业务行为与结果 | 执行阶段 | 适用条件 |", "| --- | --- | --- |"]
     for array in FACT_ARRAYS:
         for fact in facts[array]:
             conditions = [label(c) if c in annotations else arm_names.get(c, "已提交的后台任务" if c == "submitted" else "异常处理范围" if c.startswith("catch") else "最终清理范围" if c.startswith("finally") else "所列控制条件") for c in fact["conditions"]]
@@ -255,12 +484,7 @@ def render_entry(facts, analysis, *, validate_diagram=True):
         locations = "、".join(f"{p['file']}:{p['line']}" for p in resolution["evidence"])
         caption = "非业务决策行" if resolution["classification"] == "non_business_decision" else "误判说明" if resolution["classification"] == "non_persistence" else "正常完成说明"
         lines += [f"{caption}：{resolution['explanation']}（证据 `{locations}`；`{resolution['finding']}`）。", ""]
-    rendered = "\n".join(lines)
-    for diagram in re.findall(r"```mermaid\n(.*?)```", rendered, re.S) if validate_diagram else []:
-        errors = _validate_mermaid(diagram)
-        if errors:
-            raise ValueError("MERMAID_INVALID: " + "; ".join(errors))
-    return rendered
+    return "\n".join(lines)
 
 
 def render_module(module, entries, git, scan, *, facts, analyses, module_meta, comparison="business_changed"):
@@ -321,8 +545,19 @@ def _module_business_description(entries: list[EntryPoint], candidates: list[Ent
     partial = any(entry.entry_id not in included and any(
         (entry.file, entry.module_label) == (owned.file, owned.module_label) for owned in entries)
         for entry in candidates)
-    labels = [entry.business_name if partial else entry.module_description.strip() or entry.business_name for entry in entries]
-    return "；".join(dict.fromkeys(label for label in labels if label))
+    labels = []
+    for entry in entries:
+        description = entry.module_description.strip()
+        subject = entry.module_label.strip()
+        # 模块名加控制器仅说明实现层，入口摘要能说明已有业务动作。
+        controller_caption = bool(subject) and description.rstrip("。.") in {
+            subject + "控制器", subject + " 控制器", subject + "管理控制器", subject + " 管理控制器",
+        }
+        labels.append(entry.business_name if partial or controller_caption else description or entry.business_name)
+    descriptions = list(dict.fromkeys(label for label in labels if label))
+    for index in range(len(descriptions) - 1):
+        descriptions[index] = descriptions[index].rstrip("。；; ")
+    return "；".join(descriptions)
 
 
 def _mermaid_text(value: object, limit: int = 140) -> str:
@@ -543,13 +778,6 @@ def _validate_mermaid(diagram: str, *, render=True) -> list[str]:
         return ["missing sequenceDiagram header"]
     if "autonumber" not in lines[1:]:
         return ["missing autonumber"]
-    generic_database_labels = [
-        line for line in lines
-        if line.startswith("participant ")
-        and ("账号库" in line or "会话库" in line or "需确认具体表名" in line)
-    ]
-    if generic_database_labels:
-        return ["database participants must use a confirmed table name and Chinese name"]
     errors = validate_sequence(diagram)
     if errors or not renderer:
         return errors
@@ -564,7 +792,7 @@ def _validate_mermaid(diagram: str, *, render=True) -> list[str]:
     # Use Mermaid's own parser when the optional CLI is installed. The custom
     # validator above remains the deterministic fallback for normal installs.
     try:
-        timeout = float(os.environ.get("DEVFLOW_MERMAID_TIMEOUT", "60"))
+        timeout = float(os.environ.get("DEVFLOW_MERMAID_TIMEOUT", "180"))
         if not 0 < timeout < float("inf"):
             raise ValueError("DEVFLOW_MERMAID_TIMEOUT must be a finite positive number of seconds")
         with tempfile.TemporaryDirectory(prefix="biz-flow-mermaid-") as temporary:

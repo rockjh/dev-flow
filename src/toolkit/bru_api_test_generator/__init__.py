@@ -1,1 +1,0 @@
-"""API test domain implementation."""

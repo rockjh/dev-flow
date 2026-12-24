@@ -18,9 +18,9 @@ from .core.envelope import failure, render, success
 from .core.errors import DevflowError, ExitCode, classify_failure
 from .core.redaction import redact
 from .core.schema import (
-    BRU_API_SCHEMA_VERSION,
+    ARCHITECTURE_SCHEMA_VERSION,
     BIZ_FLOW_SCHEMA_VERSION,
-    E2E_GATE_SCHEMA_VERSION,
+    PYTHON_API_SCHEMA_VERSION,
     SEQUENCE_SCHEMA_VERSION,
     validate_schema,
     get_schema,
@@ -32,13 +32,14 @@ DOMAINS: dict[str, Callable[[list[str]], int]] = {}
 
 def _domains() -> dict[str, Callable[[list[str]], int]]:
     if not DOMAINS:
-        from .bru_api_test_generator.cli import main as bru_api_main
         from .biz_flow_doc_generator.cli import main as biz_flow_main
-        from .e2e_test_generator.cli import main as e2e_main
         from .sequence_diagram_generator.cli import main as sequence_main
+        from .python_api_test_generator.cli import main as python_api_main
+        from .architecture_diagram_generator.cli import main as architecture_main
 
-        DOMAINS.update({"bru-api": bru_api_main, "biz-flow": biz_flow_main, "e2e": e2e_main})
+        DOMAINS.update({"biz-flow": biz_flow_main, "python-api": python_api_main})
         DOMAINS["sequence-diagram-generator"] = sequence_main
+        DOMAINS["architecture-diagram-generator"] = architecture_main
     return DOMAINS
 
 
@@ -68,29 +69,60 @@ def _prepare_lock(domain: str, command: str, arguments: list[str]) -> None:
     if domain == "biz-flow" and command in {"clean", "check", "verify"}:
         # The domain's check/verify preflight emits structured gate failures.
         return
-    if domain == "bru-api":
-        root = _option_path(arguments, "--qa-root", "qa")
-    elif domain == "biz-flow":
-        root = _option_path(arguments, "--project", ".")
-    else:
-        root = _option_path(arguments, "--project", ".")
+    root = _option_path(arguments, "--project", ".")
     if command != "init":
-        if domain == "bru-api":
-            # ``--qa-root`` is intentionally relocatable for generated projects;
-            # validate that exact contracts file while retaining the canonical
-            # path mapping in core.artifacts for the default project layout.
-            path = root / "contracts" / "bru-api-test-generator-version.json"
-            require_version_file(root.parent, domain, path=path)
-        else:
-            require_version_file(root, domain)
+        require_version_file(root, domain)
 
 
-def _summary(stdout: str, stderr: str, *, full: bool) -> dict[str, object]:
+class _LiveStderr(io.TextIOBase):
+    """实时转发并脱敏域进度，同时保留逐行副本供结果信封使用。"""
+
+    def __init__(self, target):
+        self._target = target
+        self._buffer = ""
+        self.lines: list[str] = []
+
+    def write(self, text: str) -> int:
+        self._buffer += text
+        while "\n" in self._buffer:
+            line, self._buffer = self._buffer.split("\n", 1)
+            self._emit(line)
+        return len(text)
+
+    def _emit(self, line: str) -> None:
+        value = redact(line)
+        self.lines.append(value)
+        try:
+            print(value, file=self._target)
+        except ValueError:
+            # 解释器关闭阶段目标流可能已关闭，保留已收集的诊断即可。
+            pass
+
+    def flush(self) -> None:
+        if self._buffer:
+            self._emit(self._buffer)
+            self._buffer = ""
+        try:
+            self._target.flush()
+        except ValueError:
+            pass
+
+    def writable(self) -> bool:
+        return True
+
+
+def _summary(stdout: str, stderr: str, *, full: bool, diagnostic_lines: list[str] | None = None) -> dict[str, object]:
     output_lines = [line for line in stdout.splitlines() if line.strip()]
     error_lines = [line for line in stderr.splitlines() if line.strip()]
+    # 进度行只用于实时反馈，不进入诊断摘要；完整 stderr 仍保留在 full 结果中。
+    diagnostics = (
+        list(diagnostic_lines)
+        if diagnostic_lines is not None
+        else [line for line in error_lines if not line.startswith("progress ")]
+    )
     data: dict[str, object] = {
         "summary": output_lines[-1] if output_lines else "completed",
-        "diagnostics": error_lines[:5],
+        "diagnostics": diagnostics[:5],
     }
     if full:
         data["stdout"] = output_lines
@@ -114,25 +146,14 @@ def _biz_flow_overview(stdout: str) -> str:
 
 
 def _artifact_path(domain: str, command: str, arguments: list[str], stdout: str) -> str:
-    if domain == "bru-api" and command in {"understand", "generate"}:
-        path = _option_path(arguments, "--qa-root", "qa") / "reports" / "latest.md"
-        return str(path) if path.is_file() else ""
-    if domain == "e2e" and command == "run":
-        path = _option_path(arguments, "--project", ".") / "artifacts" / "e2e-run.json"
-        return str(path) if path.is_file() else ""
-    if domain == "e2e" and command in {"generate", "discover"}:
-        path = _option_path(arguments, "--project", ".") / "discovery" / (
-            "design-rules.yaml" if command == "generate" else "discovery.json"
-        )
-        return str(path) if path.is_file() else ""
     if domain == "biz-flow":
         for line in reversed(stdout.splitlines()):
             try:
                 result = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(result, dict) and result.get("manifest"):
-                return str(result["manifest"])
+            if isinstance(result, dict) and (artifact := result.get("manifest") or result.get("artifact_path")):
+                return str(artifact)
         project = _option_path(arguments, "--project", ".")
         docs_root = _project_relative_path(arguments, "--docs-root", project, "docs/biz-flow")
         overview = docs_root / "业务流程覆盖总览.md"
@@ -152,7 +173,17 @@ def _run_domain(domain: str, arguments: list[str], *, full: bool) -> tuple[dict[
     if not arguments:
         raise DevflowError("INVALID_ARGUMENT", f"missing {domain} command", ExitCode.ARGUMENT)
     command, remainder = arguments[0], arguments[1:]
-    if domain == "sequence-diagram-generator":
+    if domain == "python-api":
+        from .python_api_test_generator.cli import execute
+        try:
+            data = execute(arguments, full=full)
+            return success(f"{domain}.{command}", data, str(data.get("artifact_path", ""))), 0
+        except DevflowError as exc:
+            return failure(f"{domain}.{command}", exc), int(exc.exit_code)
+        except SystemExit as exc:
+            error = DevflowError("INVALID_ARGUMENT", f"invalid arguments for {domain}.{command}", ExitCode.ARGUMENT)
+            return failure(f"{domain}.{command}", error), int(exc.code or 0)
+    if domain in {"sequence-diagram-generator", "architecture-diagram-generator"}:
         stdout, stderr = io.StringIO(), io.StringIO()
         try:
             if full and command == "check":
@@ -165,7 +196,7 @@ def _run_domain(domain: str, arguments: list[str], *, full: bool) -> tuple[dict[
                 result = json.loads(stdout.getvalue())
             except ValueError as exc:
                 raise DevflowError("CONTRACT_ERROR", "domain did not return one result JSON", ExitCode.INTERNAL) from exc
-            errors = validate_schema(get_schema("sequence-diagram-generator.domain-command-result")["document"], result)
+            errors = validate_schema(get_schema(f"{domain}.domain-command-result")["document"], result)
             if errors or not isinstance(result.get("data"), dict):
                 raise DevflowError("CONTRACT_ERROR", "invalid DomainCommandResult", ExitCode.INTERNAL)
             data = {"summary": result["summary"], **result["data"]}
@@ -182,22 +213,28 @@ def _run_domain(domain: str, arguments: list[str], *, full: bool) -> tuple[dict[
     except DevflowError as exc:
         return failure(f"{domain}.{command}", exc), int(exc.exit_code)
     stdout = io.StringIO()
-    stderr = io.StringIO()
+    # 进度必须在命令结束前可见，同时保留脱敏后的完整副本。
+    live_stderr = _LiveStderr(sys.stderr)
     try:
-        with redirect_stdout(stdout), redirect_stderr(stderr):
+        with redirect_stdout(stdout), redirect_stderr(live_stderr):
             code = _domains()[domain](arguments)
     except SystemExit as exc:
         code = int(exc.code) if isinstance(exc.code, int) else int(ExitCode.ARGUMENT)
+    finally:
+        live_stderr.flush()
     output = stdout.getvalue()
-    diagnostics = stderr.getvalue()
+    diagnostics = "\n".join(live_stderr.lines)
     progress = [line for line in output.splitlines()[:-1] if line.strip()]
-    progress.extend(line for line in diagnostics.splitlines() if line.strip())
     for line in progress:
         print(redact(line), file=sys.stderr)
     artifact = _artifact_path(domain, command, remainder, output)
     if code:
-        message_lines = [line for line in diagnostics.splitlines() if line.strip()]
-        message_lines.extend(line for line in output.splitlines() if line.strip())
+        all_lines = [line for line in diagnostics.splitlines() if line.strip()]
+        # 失败消息优先使用真实诊断，避免大量进度行挤掉错误原因。
+        message_lines = [line for line in all_lines if not line.startswith("progress ")]
+        if not message_lines:
+            message_lines = all_lines
+        message_lines.extend(line for line in output.splitlines() if line.strip() and not line.startswith("progress "))
         message = "\n".join(message_lines[:5]) or f"{domain}.{command} failed"
         error = classify_failure(f"{domain}.{command}", message, code)
         error.details_path = artifact
@@ -210,16 +247,12 @@ def _run_domain(domain: str, arguments: list[str], *, full: bool) -> tuple[dict[
             except json.JSONDecodeError:
                 pass
         return failure(f"{domain}.{command}", error, gate_data), int(error.exit_code)
-    data = _summary(output, diagnostics, full=full)
+    diagnostic_lines = [line for line in diagnostics.splitlines() if line.strip() and not line.startswith("progress ")]
+    data = _summary(output, diagnostics, full=full, diagnostic_lines=diagnostic_lines)
     if domain == "biz-flow":
         overview = _biz_flow_overview(output)
         if overview:
             data["overview"] = overview
-    if domain == "e2e" and command == "source-status" and output.strip():
-        try:
-            data = json.loads(output.splitlines()[-1])
-        except json.JSONDecodeError:
-            pass
     if domain == "biz-flow" and output.strip():
         try:
             result = json.loads(output.splitlines()[-1])
@@ -232,7 +265,7 @@ def _run_domain(domain: str, arguments: list[str], *, full: bool) -> tuple[dict[
 
 def _help_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="devflow", description="Shared runtime for development AI skills")
-    parser.add_argument("command", nargs="?", choices=("version", "doctor", "schema", "bru-api", "biz-flow", "e2e", "sequence-diagram-generator"))
+    parser.add_argument("command", nargs="?", choices=("version", "doctor", "schema", "biz-flow", "python-api", "sequence-diagram-generator", "architecture-diagram-generator"))
     parser.epilog = "Use 'devflow schema' to list domain commands and 'devflow schema <domain.command>' for one contract."
     return parser
 
@@ -266,10 +299,10 @@ def console_main(argv: list[str] | None = None) -> int:
                 raise DevflowError("INVALID_ARGUMENT", "version accepts no arguments", ExitCode.ARGUMENT)
             document = success("version", {
                 "version": __version__,
-                "bru_api_schema": BRU_API_SCHEMA_VERSION,
+                "python_api_schema": PYTHON_API_SCHEMA_VERSION,
                 "biz_flow_schema": BIZ_FLOW_SCHEMA_VERSION,
-                "e2e_gate_schema": E2E_GATE_SCHEMA_VERSION,
                 "sequence_diagram_schema": SEQUENCE_SCHEMA_VERSION,
+                "architecture_diagram_schema": ARCHITECTURE_SCHEMA_VERSION,
             })
             code = ExitCode.OK
         elif command == "doctor":

@@ -4,6 +4,7 @@ import re
 
 from ..core.agents import parse_timestamp, validate_active_observations
 from ..core.errors import DevflowError, ExitCode
+from .delivery import _implementation_language_hits
 from .models import HostExecutionReport, HostTask, SemanticAnnotations, SequenceBlock, TaskPackage
 from .repository import digest, stable_id, to_dict
 from .validation import target_evidence
@@ -14,17 +15,18 @@ class HostHandoff:
         self.validator = validator
         self.allow_fixtures = allow_fixtures
 
-    def prepare(self, manifest, model, requirements, *, source_commit="", handoff_root=""):
-        tasks = [HostTask(stable_id("T", manifest.run_id, scope.scope.entry_id), (scope.scope.entry_id,), (),
-                          ("Explain only the frozen source facts; report missing facts as evidence_queries.",)) for scope in model.scopes]
+    def prepare(self, manifest, entries, requirements, *, source_fingerprint="", source_commit="", handoff_root=""):
+        tasks = [HostTask(stable_id("T", manifest.run_id, entry), (entry,), (),
+                          ("Return the analysis facts for this entry with resolvable source evidence; report anything unproven as evidence_queries.",))
+                 for entry in entries]
         if requirements:
-            tasks.append(HostTask(stable_id("T", manifest.run_id, "requirements"), tuple(scope.scope.entry_id for scope in model.scopes),
+            tasks.append(HostTask(stable_id("T", manifest.run_id, "requirements"), (),
                                   tuple(segment.segment_id for segment in requirements.segments if segment.segment_id in manifest.selected_segment_ids),
                                   ("Reconcile every candidate source segment or document its exclusion.", "Link code facts only with evidence; mark requirement-only proposals explicitly.")))
         tasks = tuple(replace(task, result_path=f"{task.task_id}/result.json") for task in tasks)
-        return TaskPackage(manifest.run_id, tasks, digest(model), digest(requirements) if requirements else "",
-                           manifest.execution_mode, manifest.execution_approval, digest(manifest.selected_ids), model, requirements,
-                           manifest.project_path, source_commit, handoff_root)
+        return TaskPackage(manifest.run_id, tasks, digest(requirements) if requirements else "",
+                           manifest.execution_mode, manifest.execution_approval, digest(tasks), source_fingerprint,
+                           requirements, manifest.project_path, source_commit, handoff_root)
 
     def execution_report(self, package, submission):
         """Validate declared observations; JSON alone cannot prove a host tool ran."""
@@ -164,22 +166,31 @@ class HostHandoff:
         self.execution_report(package, submission)
         results = {r.task_id: r for r in submission.results}
         tasks = {t.task_id: t for t in package.tasks}
+        declared = tuple(entry for task in package.tasks for entry in task.scope_ids)
         for receipt in submission.receipts:
             if receipt.status != "success":
                 continue
             result, task = results[receipt.task_id], tasks[receipt.task_id]
             if result.evidence_queries:
-                raise DevflowError("GATE_FAILED", "host reported unverified facts; start a new discover after adapter verification", ExitCode.GATE_FAILED)
+                raise DevflowError("GATE_FAILED", "host reported unproven facts; start a new run after resolving them", ExitCode.GATE_FAILED)
             if any(not diagnostic.strip() for diagnostic in result.diagnostics) or not task.segment_ids and (not result.annotations.labels or not result.diagnostics):
                 raise DevflowError("GATE_FAILED", "source analysis requires evidence-linked annotations and an independent analysis diagnostic", ExitCode.GATE_FAILED)
-            allowed_scopes = [scope for scope in package.facts.scopes if scope.scope.entry_id in task.scope_ids]
+            if task.scope_ids:
+                if sorted(scope.scope.entry_id for scope in result.analyses) != sorted(task.scope_ids):
+                    raise DevflowError("GATE_FAILED", "task analysis must cover exactly its declared entries", ExitCode.GATE_FAILED)
+            elif result.analyses:
+                raise DevflowError("GATE_FAILED", "requirement task must not submit code analysis", ExitCode.GATE_FAILED)
+            allowed_scopes = list(result.analyses)
             targets = {step.step_id for scope in allowed_scopes for step in scope.steps}
             targets.update(symbol.symbol_id for scope in allowed_scopes for symbol in scope.symbols)
             targets.update(control.control_id for scope in allowed_scopes for control in scope.controls)
+            targets.update(exit_id for scope in allowed_scopes for control in scope.controls for exit_id in control.exit_ids)
             bindings = target_evidence(allowed_scopes)
             for label in result.annotations.labels:
                 if label.target_id not in targets or not label.label.strip() or not label.evidence_ids or not set(label.evidence_ids) <= bindings.get(label.target_id, set()) or not label.explanation.strip() or "[REDACTED]" in label.label:
-                    raise DevflowError("GATE_FAILED", "business label lacks evidence or exceeds task scope", ExitCode.GATE_FAILED)
+                    raise DevflowError("GATE_FAILED", f"business label lacks evidence or exceeds task scope: {label.target_id} ({', '.join(label.evidence_ids)})", ExitCode.GATE_FAILED)
+                if _implementation_language_hits(label.label):
+                    raise DevflowError("GATE_FAILED", "business label contains code-level language", ExitCode.GATE_FAILED)
             if not task.segment_ids and (result.annotations.requirements or result.annotations.links or result.annotations.proposed_steps or result.annotations.excluded_segments or result.annotations.proposed_controls or result.annotations.proposed_sequence):
                 raise DevflowError("GATE_FAILED", "code-only task submitted requirement proposals outside its scope", ExitCode.GATE_FAILED)
             requirement_ids = {item.requirement_id for item in result.annotations.requirements}
@@ -218,6 +229,11 @@ class HostHandoff:
                 visit(result.annotations.proposed_sequence)
                 if set(used_steps) != proposed_ids or set(used_controls) != control_ids or len(used_steps) != len(proposed_ids) or len(used_controls) != len(control_ids):
                     raise DevflowError("GATE_FAILED", "proposal tree has missing or unknown steps/controls", ExitCode.GATE_FAILED)
+        produced = [scope.scope.entry_id for result in submission.results for scope in result.analyses]
+        if len(produced) != len(set(produced)) or sorted(produced) != sorted(declared):
+            raise DevflowError("GATE_FAILED", "submitted analysis scopes differ from the frozen scope", ExitCode.GATE_FAILED)
+        scopes = tuple(next(scope for result in submission.results for scope in result.analyses if scope.scope.entry_id == entry)
+                       for entry in declared)
         annotations = SemanticAnnotations(tuple(x for r in submission.results for x in r.annotations.labels),
             tuple(x for r in submission.results for x in r.annotations.requirements), tuple(x for r in submission.results for x in r.annotations.links),
             tuple(x for r in submission.results for x in r.annotations.proposed_steps), tuple(x for r in submission.results for x in r.annotations.excluded_segments),
@@ -225,4 +241,4 @@ class HostHandoff:
             next((r.annotations.proposed_sequence for r in submission.results if r.annotations.proposed_sequence), None))
         if len({label.target_id for label in annotations.labels}) != len(annotations.labels):
             raise DevflowError("GATE_FAILED", "multiple tasks supplied conflicting labels for one target", ExitCode.GATE_FAILED)
-        return annotations
+        return annotations, scopes

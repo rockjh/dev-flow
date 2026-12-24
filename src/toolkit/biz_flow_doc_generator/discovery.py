@@ -6,6 +6,7 @@ import ast
 import configparser
 from difflib import SequenceMatcher
 import hashlib
+import fnmatch
 import json
 import os
 import subprocess
@@ -15,14 +16,27 @@ import time
 import re
 import textwrap
 import tomllib
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
+from dataclasses import replace
 
-from .git import source_view, git_info, _run
+from .git import source_view, git_info, git_directory, _run, git_executable
 from .models import EntryPoint, FunctionInfo, ScanResult
 from .paths import is_alias, normal_path
 
 _LOCAL_SYNTAX_NAMES = {"if", "else", "catch", "try", "for", "while", "input", "return"}
+_SCAN_MEMORY_CACHE: OrderedDict[str, ScanResult] = OrderedDict()
+_SCAN_MEMORY_CACHE_LIMIT = 32
+
+
+def _scan_memory_key(project_root: Path, info, adapter_version: str) -> str:
+    """Bind the short-lived entry cache to every input that changes scanning."""
+    exclude = git_directory(project_root) / "info" / "exclude"
+    exclude_text = exclude.read_text(encoding="utf-8", errors="replace") if exclude.is_file() else ""
+    identity = [str(project_root.resolve()), info.head, info.target, info.dirty,
+                exclude_text, "registration-v5", adapter_version]
+    return hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 
 
 def _package_name(relative: str, text: str) -> str:
@@ -1078,16 +1092,85 @@ def _frameworks(files: list[Path]) -> list[str]:
     return sorted(names)
 
 
-def _source_files(root: Path, project: Path | None = None) -> list[Path]:
+def _ignored_by_git(relative_paths: list[str], git_dir: Path, work_tree: Path) -> set[str]:
+    """用 Git 的 ignore 规则筛出一批仓库相对路径中被忽略的那些。
+
+    让 Git 实现嵌套规则、否定规则和 info/exclude 语义；``--no-index`` 表示
+    只按规则判断、不看索引。输入和输出都使用 ``/`` 分隔的仓库相对路径，
+    因此同一套规则既可作用于 ``git archive`` 导出的目录，也可作用于
+    ``git ls-tree`` 列出的固定提交文件清单。
+    """
+    if not relative_paths:
+        return set()
+    payload = "\0".join(relative_paths) + "\0"
+    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as error:
+        completed = subprocess.run([git_executable(), "--git-dir=" + str(git_dir), "--work-tree=" + str(normal_path(work_tree)),
+            "check-ignore", "--no-index", "-z", "--stdin"], cwd=normal_path(work_tree),
+            input=payload.encode("utf-8"), stdout=output, stderr=error)
+        output.seek(0)
+        ignored = set(output.read().decode("utf-8").split("\0"))
+        if completed.returncode not in {0, 1}:
+            error.seek(0)
+            raise ValueError("SOURCE_IGNORE_FAILED: " + error.read().decode("utf-8", errors="replace"))
+    return ignored
+
+
+def _config_excluded(relative: str, patterns: list[str]) -> bool:
+    """判断一个仓库相对路径是否命中 ``.devflow-biz-flow.json`` 的 ``exclude`` 列表。
+
+    规则与 ``_source_files`` 一致：``dir`` 形式的模式排除其下全部文件，其余按
+    ``fnmatch`` 大小写敏感匹配整个相对路径。
+    """
+    return any(fnmatch.fnmatchcase(relative, pattern.rstrip("/") + "/*") or fnmatch.fnmatchcase(relative, pattern)
+               for pattern in patterns)
+
+
+def _is_generated_doc(relative: str) -> bool:
+    """判断仓库相对路径是否为 devflow 自己生成的 biz-flow 文档资产。
+
+    规则与 _source_files 的历史行为逐条等价：父目录名等于核心常量
+    ``ARTIFACT_ROOTS['biz-flow']`` 的最后一段（``biz-flow``），或文件名以
+    ``biz-flow-`` 开头，或文件名等于版本锁 ``VERSION_FILES['biz-flow']`` 的文件名。
+    只匹配这三类，不扩大到其它路径。
+    """
+    from ..core.artifacts import ARTIFACT_ROOTS, VERSION_FILES
+    posix = relative.replace("\\", "/")
+    parts = posix.split("/")
+    name = parts[-1].casefold()
+    return (len(parts) >= 2 and parts[-2].casefold() == ARTIFACT_ROOTS["biz-flow"].split("/")[-1].casefold()
+            or name.startswith("biz-flow-")
+            or name == Path(VERSION_FILES["biz-flow"]).name.casefold())
+
+
+def _is_generated_doc_strict(relative: str) -> bool:
+    """判断仓库相对路径是否为 devflow 自己生成的 biz-flow 文档资产（严格规则）。
+
+    只依据两个条件，目录名与文件名均取自核心常量：
+
+    - 文件位于 ``ARTIFACT_ROOTS['biz-flow']`` 目录下（任意深度）；
+    - 文件就是版本锁本身（文件名等于 ``VERSION_FILES['biz-flow']`` 的文件名）。
+
+    这里比 _is_generated_doc 更严格，故意不再采用"文件名以 biz-flow- 开头"这一条。
+    两者用途和风险方向不同：
+
+    - _is_generated_doc 服务于 _source_files 的源码扫描范围。把一个文件排除出扫描，
+      漏判的代价很小，至多少扫描一个文件，因此可以保留宽松的文件名前缀规则。
+    - 本函数服务于 review-changes 的变更核对。被判为工具生成资产的文件会直接免除
+      变更核对；若按前缀规则把 biz-flow-notes.py 这类可能是业务代码的文件排除在外，
+      代价是真实业务变更不被核对。免除核对必须依据明确证据，因此只保留目录和
+      版本锁两个可核实的条件。
+    """
+    from ..core.artifacts import ARTIFACT_ROOTS, VERSION_FILES
+    posix = relative.replace("\\", "/")
+    parts = posix.split("/")
+    root = ARTIFACT_ROOTS["biz-flow"].split("/")
+    return (parts[:len(root)] == root or parts[-1].casefold() == Path(VERSION_FILES["biz-flow"]).name.casefold())
+
+
+def _source_files(root: Path, project: Path | None = None, *, git_dir: Path | None = None) -> list[Path]:
     """Return every readable project text file used by discovery and fingerprinting."""
     def generated_docs(path: Path) -> bool:
-        parts = path.relative_to(root).parts
-        name = path.name.casefold()
-        return (
-            (len(parts) >= 2 and parts[-2].casefold() == "biz-flow")
-            or name.startswith("biz-flow-")
-            or name == "biz-flow-doc-generator-version.json"
-        )
+        return _is_generated_doc(path.relative_to(root).as_posix())
 
     def readable_text(path: Path) -> bool:
         try:
@@ -1108,26 +1191,16 @@ def _source_files(root: Path, project: Path | None = None) -> list[Path]:
         # Let Git implement nested rules, negation and info/exclude semantics.
         # --no-index applies rules to archived tracked files as well.  The
         # archive supplies .gitignore, while the repository supplies info/exclude.
-        git_dir = _run(project, "rev-parse", "--absolute-git-dir")
-        payload = "\0".join(path.relative_to(root).as_posix() for path in files) + "\0"
-        with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as error:
-            completed = subprocess.run(["git", "--git-dir=" + git_dir, "--work-tree=" + str(normal_path(root)),
-                "check-ignore", "--no-index", "-z", "--stdin"], cwd=normal_path(root),
-                input=payload.encode("utf-8"), stdout=output, stderr=error)
-            output.seek(0)
-            ignored = set(output.read().decode("utf-8").split("\0"))
-            if completed.returncode not in {0, 1}:
-                error.seek(0)
-                raise ValueError("SOURCE_IGNORE_FAILED: " + error.read().decode("utf-8", errors="replace"))
+        git_dir = git_dir or git_directory(project)
+        ignored = _ignored_by_git([path.relative_to(root).as_posix() for path in files], git_dir, root)
         files = [path for path in files if path.relative_to(root).as_posix() not in ignored]
     config = root / ".devflow-biz-flow.json"
     if config.is_file():
         settings = json.loads(config.read_text(encoding="utf-8"))
         if set(settings) != {"exclude"} or not isinstance(settings["exclude"], list) or any(not isinstance(p, str) for p in settings["exclude"]):
             raise ValueError("SOURCE_CONFIG_INVALID: .devflow-biz-flow.json accepts only exclude: string[]")
-        import fnmatch
-        files = [path for path in files if not any(fnmatch.fnmatchcase(path.relative_to(root).as_posix(), pattern.rstrip("/") + "/*")
-                 or fnmatch.fnmatchcase(path.relative_to(root).as_posix(), pattern) for pattern in settings["exclude"])]
+        patterns = settings["exclude"]
+        files = [path for path in files if not _config_excluded(path.relative_to(root).as_posix(), patterns)]
     return sorted(files, key=lambda item: item.relative_to(root).as_posix())
 
 
@@ -1160,7 +1233,7 @@ def source_fingerprint(project_root: Path, target: str | None = None) -> str:
     same source snapshot before reconstructing a ``ScanResult``.
     """
     with source_view(project_root, target) as (root, _git):
-        return _fingerprint_files(root, _source_files(root, project_root))
+        return _fingerprint_files(root, _source_files(root, project_root, git_dir=git_directory(project_root)))
 
 
 def scan(project_root: Path, target: str | None = None, *, entry_only: bool = False, entry_ids: set[str] | None = None) -> ScanResult:
@@ -1169,10 +1242,16 @@ def scan(project_root: Path, target: str | None = None, *, entry_only: bool = Fa
     from ..core.artifacts import state_root, write_json
     from .evidence import ADAPTER_VERSION
     info = git_info(project_root, target)
+    memory_key = _scan_memory_key(project_root, info, ADAPTER_VERSION)
+    if entry_ids is not None and target is None:
+        cached = _SCAN_MEMORY_CACHE.get(memory_key)
+        if cached is not None:
+            _SCAN_MEMORY_CACHE.move_to_end(memory_key)
+            print(f"progress stage=scan completed={len(cached.files)} total={len(cached.files)} cache=memory-hit", file=sys.stderr)
+            return replace(cached, entries=[entry for entry in cached.entries if entry.entry_id in entry_ids])
+
     info.includes_uncommitted = False
-    exclude = Path(_run(project_root, "rev-parse", "--git-path", "info/exclude"))
-    if not exclude.is_absolute():
-        exclude = project_root / exclude
+    exclude = git_directory(project_root) / "info" / "exclude"
     identity = json.dumps([str(project_root.resolve()), info.target,
         exclude.read_text(encoding="utf-8", errors="replace") if exclude.is_file() else "",
         "registration-v5", ADAPTER_VERSION], ensure_ascii=False)
@@ -1192,7 +1271,7 @@ def scan(project_root: Path, target: str | None = None, *, entry_only: bool = Fa
         result = ScanResult(**value)
         print(f"progress stage=scan completed={len(result.files)} total={len(result.files)} cache=hit", file=sys.stderr)
     except (OSError, ValueError, TypeError, KeyError):
-        result = _scan(project_root, info.target)
+        result = _scan(project_root, info.target, info=info)
         value = asdict(result)
         value["root"] = str(result.root)
         write_json(cache, {"sha256": hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest(), "scan": value})
@@ -1200,13 +1279,18 @@ def scan(project_root: Path, target: str | None = None, *, entry_only: bool = Fa
         trim_cache(cache.parent)
     if entry_ids is not None:
         result.entries = [entry for entry in result.entries if entry.entry_id in entry_ids]
+    if target is None and not entry_ids:
+        _SCAN_MEMORY_CACHE[memory_key] = result
+        _SCAN_MEMORY_CACHE.move_to_end(memory_key)
+        while len(_SCAN_MEMORY_CACHE) > _SCAN_MEMORY_CACHE_LIMIT:
+            _SCAN_MEMORY_CACHE.popitem(last=False)
     return result
 
 
-def _scan(project_root: Path, target: str | None = None) -> ScanResult:
+def _scan(project_root: Path, target: str | None = None, *, info=None) -> ScanResult:
     started = time.monotonic()
-    with source_view(project_root, target) as (root, git):
-        files = _source_files(root, project_root)
+    with source_view(project_root, target, info=info) as (root, git):
+        files = _source_files(root, project_root, git_dir=git_directory(project_root))
         print(f"progress stage=scan completed=0 total={len(files)} cache=miss", file=sys.stderr)
         entries: list[EntryPoint] = []
         unresolved: list[str] = []

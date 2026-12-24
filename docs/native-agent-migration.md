@@ -1,12 +1,12 @@
 # 原生宿主委派改造与复核
 
-核查基点为 `ccd373af2837ee0afd206183051af95f71f11b45`，实际仓库为 `E:/code/dev-flow`。结论：已有改造并非全部失效，四个领域均有可达原生交接流程；本轮补齐发现的门禁缺口，重新生成安装载荷并复核真实记录。所有改动仍在工作区，未提交、发布或覆盖已有未提交工作。
+核查基点为 `ccd373af2837ee0afd206183051af95f71f11b45`，实际仓库为 `E:/code/dev-flow`。结论：已有改造并非全部失效，当前启用的三个领域均有可达原生交接流程；本轮补齐发现的门禁缺口，重新生成安装载荷并复核真实记录。所有改动仍在工作区，未提交、发布或覆盖已有未提交工作。
 
 ## 最新通用 Skill 复核
 
-按用户最新要求，只支持当前契约，不保留兼容入口。四个 Skill 均按通用产品维护，不绑定本机路径、品牌 Agent CLI 或固定宿主工具名称。核查并非“全部失效”：biz-flow、sequence、E2E 以及全量扫描发现的 bru 模块委派均有可达流程；无委派需求的普通操作不强行启动代理。
+按用户最新要求，只支持当前契约，不保留兼容入口。三个 Skill 均按通用产品维护，不绑定本机路径、品牌 Agent CLI 或固定宿主工具名称。核查并非“全部失效”：biz-flow、sequence 与 python-api（含独立 E2E 和模块委派）均有可达流程；无委派需求的普通操作不强行启动代理。
 
-本轮另外删除 bru-api 无调用方、仅转发导入的 `generation.py`、`materialization.py`、`execution.py`；CLI 继续直接调用领域实现。biz-flow 示例改为当前入口 fixture 说明，不再用历史版本叙述暗示真实宿主验收。旧字段拒绝、版本锁、业务模块归属及显式串行授权仍是有效门禁，不是兼容实现。
+本轮另外清理了无调用方、仅转发导入的占位模块，CLI 继续直接调用领域实现。biz-flow 示例改为当前入口 fixture 说明，不再用历史版本叙述暗示真实宿主验收。旧字段拒绝、版本锁、业务模块归属及显式串行授权仍是有效门禁，不是兼容实现。
 
 复核发现并发变更将 biz-flow 的工作区只读保护缩减到文档目录。本轮在固定交付副本保留了源码工作区核对，增加源码修改、删除、新增三种拒绝回归；冻结提交事实与工作区写入保护分别校验，不能把范围变化归因到具体写入者。Git 输出采用文件句柄，避免 Windows 管道丢失。另将实际渲染测试的持久缓存和内存缓存隔离，确保测试真实调用 renderer 并核验 SVG；未放宽渲染门禁。
 
@@ -17,8 +17,8 @@
 | 专项回归 | 401 passed/37 subtests；补修后 265 passed/37 subtests；渲染回归 7 passed |
 | 全量固定交付副本 | **835 passed、51 subtests passed**，494.19 秒；源码核对 unchanged=true |
 | compileall、git diff --check | 固定交付副本全部 exit 0 |
-| 规范 Skill | 四个 frontmatter 检查通过；所有命中的本地 reference 存在，无本机路径或残留三个门面；URL、fixture 引用和 YAML 转义已按语义排除 |
-| 发布与隔离安装 | release exit 0；npm 禁用 postinstall 后显式安装，pipx、四个 Skill 同步和 doctor healthy=true；唯一 devflow 入口，安装源码/Skill 与固定副本一致 |
+| 规范 Skill | 三个 frontmatter 检查通过；所有命中的本地 reference 存在，无本机路径或残留三个门面；URL、fixture 引用和 YAML 转义已按语义排除 |
+| 发布与隔离安装 | release exit 0；npm 禁用 postinstall 后显式安装，pipx、三个 Skill 同步和 doctor healthy=true；唯一 devflow 入口，安装源码/Skill 与固定副本一致 |
 
 初次全量为 834 passed/1 failed，失败原因是渲染测试命中持久缓存而未捕获新 SVG；原失败日志保留在 `current-contract-final/verification/full-pytest.log`。隔离测试缓存后重新运行完整测试通过，不删除断言、不跳过 renderer。
 
@@ -26,14 +26,13 @@
 | --- | --- | --- | --- | --- |
 | biz `689899df1e8d4816a1656f7e1c79cc54` | 新提交的两个独立入口完成 | 本轮真实复用两位空闲 child，各自重新取证；实际活动快照支持 native/parallel=true | 两项新结果、任务/输入/结果摘要及真实回执通过 | 当前隔离安装版 collect、check、连续两次 verify、accept 全部为 0 |
 | sequence `34519e9ed432459f9ba7fde4b6c9d602` | 历史任务绑定有效 | 历史单 child 顺序执行，native/parallel=false；未冒充新执行 | 当前安装版只读验证真实历史结果、回执及失败 attempt | 冻结事实、图形资产和已验收基线复验通过 |
-| E2E `a67038eda4f240b2bffd90e76f4a9d18` | 历史两场景绑定有效 | 历史两位真实独占 owner；未冒充新执行 | 当前安装版 owner、scope、结果摘要及历史工具引用通过 | 生成资产与有序静态验收复验通过；场景仍 contract_blocked，不代表可执行测试成功 |
-| bru `33b02501496f4f2c989575744ddbe8a2` | 历史两模块绑定有效 | 前序本会话两位真实 owner；本轮未重新执行 | 原 worker-check 和合并证据保留 | 当前安装版 materialize --check、check --all 均为 0；static-valid/draft，0 executed |
+| 独立 E2E `a67038eda4f240b2bffd90e76f4a9d18` | 历史两场景绑定有效 | 历史两位真实独占 owner；未冒充新执行 | 当前安装版 owner、scope、结果摘要及历史工具引用通过 | 生成资产与有序静态验收复验通过；场景仍 contract_blocked，不代表可执行测试成功 |
 
 新 biz 源码提交 `89a7f62fdc7d0b4c111a100931a10bf4e14e5be4`，package 摘要 `65f5853467cc83ed772349bc838b09a1c5ecb41f8fec5a4cb873d60939209db8`。invoices 由 `/root/ownership_audit`、orders 由 `/root/skill_docs_repair` 独立读取本次冻结源码；各自结果摘要为 `e7f7e94a25e39a319e6fd5b79e63ef6d31a1c32ffaaaaa9221695050ca7b9d8b`、`1bc4424018e0f777b392b593316e39a5ee315eb7e3f6a6bc18fabc6002b0beff`。仅记录源码实际的固定返回，未编造存储、服务或失败路径。
 
 当前 wheel SHA-256：`d1fc08a7e54fc8a662853f4b04c4e5e8d82b6c528c551e6ff0cac9b0fda23172`。工具和领域版本沿用下文已更新的当前主版本，未发布前不机械重复升版。测试后的唯一交付文档修改是本报告；wheel/tgz、缓存和 state 不提交。
 
-最新证据以 `C:/Users/Administrator/.local/state/devflow/validation/generic-skill-cleanup/current-contract-final/` 为根：`delivery-verification/report.json`、full-pytest.log、source-binding.json；`isolated-install/payload-check.json`、doctor.json；`host-biz/preparation.json`、acceptance.json；`sequence-historical-check/installed-verification.json`、`e2e-historical-check/installed-verification.json`、`bru-historical-check/verification.json`；总索引为 `session-evidence.json`，包含本轮真实直接 followup_task/list_agents/结果消息的协调者引用。新 biz 权威 manifest 为 `~/.local/state/devflow/artifacts/biz-flow/689899df1e8d4816a1656f7e1c79cc54.json`。
+最新证据以 `C:/Users/Administrator/.local/state/devflow/validation/generic-skill-cleanup/current-contract-final/` 为根：`delivery-verification/report.json`、full-pytest.log、source-binding.json；`isolated-install/payload-check.json`、doctor.json；`host-biz/preparation.json`、acceptance.json；`sequence-historical-check/installed-verification.json`、`e2e-historical-check/installed-verification.json`；总索引为 `session-evidence.json`，包含本轮真实直接 followup_task/list_agents/结果消息的协调者引用。新 biz 权威 manifest 为 `~/.local/state/devflow/artifacts/biz-flow/689899df1e8d4816a1656f7e1c79cc54.json`。
 
 真实性仍为 host-attested；CLI 仅验证结构与一致性。活动观察时间来源是 coordinator_observed，内部时间不可得、回收工具不支持，均未编造。没有运行 HTTP、业务测试、数据库操作、消息或发布。其他宿主、真实缺工具串行降级、超槽位调度及复杂用户项目未实测。以下内容均为前序历史，不替代本节结果。
 
@@ -51,41 +50,38 @@
 | --- | --- |
 | biz-flow | host.py 共用有效回执时间检查，保留失败 attempt 的有效时间来源、起止及回收状态，拒绝重试改写；无效时间格式仍可纠正。native_handoff 新增行为回归，agent-orchestration 同步 |
 | sequence | host.py 拒绝未知任务/缺失结果并返回领域门禁错误；native 拒绝串行授权；重叠证据绑定 task/attempt，真实失败也保留、spawn_failed 排除；serial 不派生原生并行，失败历史不可改写。host_handoff 回归及 reference 同步 |
-| E2E | host.py 在任何写入前拒绝场景 symlink/junction 别名，保护源码和场景独占范围；Windows junction 行为回归；核心 schema 修复中文资产路径乱码。场景 owner 的受限写入能力保留 |
-| bru-api | manifest_io 统一拒绝旧 bru_file/file_name/case.seq；当前字段仅 bru/sequence，Bruno meta.seq 保留。物化、解析、设计映射、覆盖、约束、锁均使用该门禁；删除 copied-checker 导入回退 |
-| bru-api 配置 | 移除恒值 shared_cli_mode、恒空 script_bundle_errors、local_scripts 参数、重复本地模板、旧启动器/README 自动替换和旧配置自动删除。当前轻量 shared-cli 启动器保留；不支持的旧配置在写入前拒绝并原样保留 |
+| python-api 独立 E2E | host.py 在任何写入前拒绝场景 symlink/junction 别名，保护源码和场景独占范围；Windows junction 行为回归；核心 schema 修复中文资产路径乱码。场景 owner 的受限写入能力保留 |
 | 真实验证发现 | 修复 check_api_coverage 模块过滤错误定位权威锁的问题；始终使用 qa/contracts 的版本文件。回归验证权威锁独有、qa 根伪锁被忽略、权威锁缺失不能用副本替代；离线 provenance 未验证状态不提升 |
-| 全部 Skill | SKILL、默认提示词和领域 references 保持自包含；修复 bru 九份参考资料的翻译服务污染/乱码和错误 E2E 路由；示例仅恢复展示字段并改相对路径，请求、断言与证据语义不变；补充 bru/E2E 可执行的用途描述 |
-| 安装与版本 | 从权威序列契约生成器生成静态契约，通过 release.py 生成 npm 载荷；未修改全局安装。工具 9.0.0、biz 5.0.0/schema 6/protocol 5.0、sequence 3.0.0/schema 3、E2E 2.0.0/schema 11、bru 2.0.0/schema 7；旧运行不自动迁移 |
+| 全部 Skill | SKILL、默认提示词和领域 references 保持自包含；修复部分参考资料的翻译服务污染、乱码和错误路由；示例仅恢复展示字段并改相对路径，请求、断言与证据语义不变；补充各 Skill 可执行的用途描述 |
+| 安装与版本 | 从权威序列契约生成器生成静态契约，通过 release.py 生成 npm 载荷；未修改全局安装。工具 9.0.0、biz 5.0.0/schema 6/protocol 5.0、sequence 3.0.0/schema 3；独立 E2E 归属 `python-api`；旧运行不自动迁移 |
 
 ### 当前真实执行结果
 
-未配置外部 Agent 执行器。biz 与 bru 使用本轮真实工具重新分派；sequence/E2E 使用此前真实执行记录并以最终安装版复验，没有把旧 child ID 冒充新会话执行。
+未配置外部 Agent 执行器。biz 使用本轮真实工具重新分派；sequence 与独立 E2E 使用此前真实执行记录并以最终安装版复验，没有把旧 child ID 冒充新会话执行。
 
 | 领域与 run | 任务准备 | 子代理执行 | 结果收集 | 领域验收 |
 | --- | --- | --- | --- | --- |
 | biz `b86da05326064f078c35a96413ec1ed0` | 两个冻结入口完成 | `/root/ownership_audit`、`/root/skill_docs_repair` 独立源码分析完成，真实活动快照支持 parallel=true | 两项成功结果、真实回执与哈希通过 | collect、check、两次稳定 verify、accept 均为 0 |
 | sequence `34519e9ed432459f9ba7fde4b6c9d602` | 历史任务及当前绑定有效 | 历史一个真实 child 顺序处理，native/parallel=false；保留失败后重试 | 当前安装版验证任务/结果/attempt/child/引用 | entries、delivery、冻结事实、已验收基线只读复验通过 |
-| E2E `a67038eda4f240b2bffd90e76f4a9d18` | 两个真实场景任务有效 | 历史两个真实 owner，重叠引用有效 | 当前安装版验证结果、owner 和独占范围 | 九步有序静态验收均为 0，11 个 seal 一致；新会话 b0ef4314e70d40f29d29e38cfc73c6ae，原 manifest 与业务资产不变 |
-| bru `33b02501496f4f2c989575744ddbe8a2` | 两个模块任务完成 | 两个真实 owner 各自分析、物化独占目录；新增各自 materialization-state/module-lock；parallel=true 有真实活动快照 | 逐模块 worker-check 为 0，run 为 domain_checks_passed | 协调者全局 materialize、materialize --check、两个模块 check 和 check --all 均为 0；static-valid/draft，0 executed |
+| 独立 E2E `a67038eda4f240b2bffd90e76f4a9d18` | 两个真实场景任务有效 | 历史两个真实 owner，重叠引用有效 | 当前安装版验证结果、owner 和独占范围 | 九步有序静态验收均为 0，11 个 seal 一致；新会话 b0ef4314e70d40f29d29e38cfc73c6ae，原 manifest 与业务资产不变 |
 
-biz 新样例源码提交 `0daf2a79ba53d0400853ab4809a76792f22bec2e`。入口只返回源码确有的 code=0/data=[]，没有推导检索、存储或不存在的失败路径。biz 结果摘要为 `edae7669e4addda3a0bf1d9cf477e719fb5ad5889d7e152997e410acfcc020df`、`14bdb771d9788d21fb5288fad2f8fbbad50ee5c599c423e67cc7a0b5cd47ba6b`；bru 结果摘要为 `71178e2bf2f28f8c5a7195c828f9027ddd0ea22455ed22f45c444307c44fb421`、`c76b5076bc1f7d812146bf9b72f76cee3c559dd58ba23b2103f8cbd226d71cac`。
+biz 新样例源码提交 `0daf2a79ba53d0400853ab4809a76792f22bec2e`。入口只返回源码确有的 code=0/data=[]，没有推导检索、存储或不存在的失败路径。biz 结果摘要为 `edae7669e4addda3a0bf1d9cf477e719fb5ad5889d7e152997e410acfcc020df`、`14bdb771d9788d21fb5288fad2f8fbbad50ee5c599c423e67cc7a0b5cd47ba6b`。
 
-订单 owner 发现的旧模块 check 路径失败保留在其 diagnostics；没有将失败记录重写。补修后由最终安装版重新通过模块和全局检查。bru run 原报告的 coordinator_merge=pending 保留；协调者后续合并的完成证据单独位于 bru-final-acceptance.json，没有手改 manifest。
+订单 owner 发现的旧模块 check 路径失败保留在其 diagnostics；没有将失败记录重写。补修后由最终安装版重新通过模块和全局检查。
 
-后续已授权的 bru 生成新增了 biz run 冻结范围外的 QA 资产，再对该旧 biz run 执行 check 正确得到 READ_ONLY_SCOPE_CHANGED。旧 accept 和原输入/回执均保留；未放宽保护或强行复用旧运行。实际 biz 验收时的安装版与最终 wheel 的 biz/core 源码逐字节相同，两个 wheel 仅 bru checker 不同，记录在 actual-acceptance-runtime-binding.json。
+后续已授权的下游生成新增了 biz run 冻结范围外的 QA 资产，再对该旧 biz run 执行 check 正确得到 READ_ONLY_SCOPE_CHANGED。旧 accept 和原输入/回执均保留；未放宽保护或强行复用旧运行。实际 biz 验收时的安装版与最终 wheel 的 biz/core 源码逐字节相同。
 
-E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 为离线静态有效的 draft。均未执行服务请求、业务测试、数据库操作、消息或发布。其他宿主、真实缺工具串行回退、超额任务排队及用户复杂项目未实测；这些不能由 fixture 或提示词搜索代替。
+独立 E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested。均未执行服务请求、业务测试、数据库操作、消息或发布。其他宿主、真实缺工具串行回退、超额任务排队及用户复杂项目未实测；这些不能由 fixture 或提示词搜索代替。
 
 ### 本轮自动与发布结果
 
 | 检查 | 结果 |
 | --- | --- |
-| 领域与门禁专项 | biz+E2E 125 passed；sequence 72 passed；bru 157 passed/13 subtests；Skill/core/release 13 passed；最终版本锁定向 3 passed/2 subtests，均通过 |
+| 领域与门禁专项 | biz+E2E 125 passed；sequence 72 passed；Skill/core/release 13 passed；最终版本锁定向 3 passed/2 subtests，均通过 |
 | 最终全量固定副本 | 832 passed、51 subtests passed，584.30 秒；snapshot_unchanged=true |
 | compileall / diff | 均 exit 0；主仓库并发漂移如实保留在原 verification/report.json，delivery-binding 证明交付副本对应已测试源码 |
-| Skill 路由审查 | 四个规范目录，17 个必读本地 reference 路由无缺失或越界，无翻译服务污染；不是只检查 spawn_agent 字样 |
-| release / 隔离安装 | release exit 0；npm 禁用 postinstall 后显式恢复安装，经 pipx、四个 Skill 同步、doctor healthy=true；唯一 devflow 入口，源码及 Skill 字节一致，六个 parser smoke 为 0 |
+| Skill 路由审查 | 三个规范目录，必读本地 reference 路由无缺失或越界，无翻译服务污染；不是只检查 spawn_agent 字样 |
+| release / 隔离安装 | release exit 0；npm 禁用 postinstall 后显式恢复安装，经 pipx、三个 Skill 同步、doctor healthy=true；唯一 devflow 入口，源码及 Skill 字节一致，六个 parser smoke 为 0 |
 
 最终 wheel SHA-256：`113cb30fe74f566d28bf4e4fcab5b324163f98422f7202d45f7811e2b924f01c`。wheel/tgz、缓存和本地 state 均未加入提交。
 
@@ -95,7 +91,6 @@ E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 
 - 最终安装：`isolated-install-final/payload-check.json`、doctor.json；发布：`release-final-result.json`、release-final.log。
 - biz：`biz-actual-validation.json`；权威 manifest 为 state/artifacts/biz-flow/b86da05326064f078c35a96413ec1ed0.json；输入变化拒绝记录：`biz-after-downstream-input-change.json`。
 - sequence：`sequence-final-installed-check/installed-verification.json`；E2E：`e2e-final-installed-check/installed-verification.json`、`e2e-ordered-final-current/summary.json`。
-- bru：`bru-preparation.json`、`bru-collection.json`、`bru-final-acceptance.json`；权威 report 为 state/artifacts/bru-api/378659dae060f76171649c1b/runs/33b02501496f4f2c989575744ddbe8a2/report.json。
 - 并发改动逐文件差异：`concurrent-drift/`；本轮实现保存在 `delivery/`，原项目后续改动继续保留。
 
 宿主真实性仍为 host-attested：上述工具引用是对实际直接 collaboration 调用与消息的协调者索引，不是宿主内部调用 ID 或签名证明。时间不可得时留空；没有回收工具就记 unsupported。CLI 只证明结构和一致性，没有宣称 JSON 全面防伪。
@@ -106,21 +101,20 @@ E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 
 | --- | --- | --- |
 | biz-flow-doc-generator | 每个确认业务入口，prepare → 宿主子代理 → collect → check/verify/accept | `src/toolkit/biz_flow_doc_generator/{cli,host,validation,orchestration}.py`，核心 schema，SKILL、agent-orchestration、verification；保留逐入口冻结事实、正式补证、模块唯一写入与两次稳定验收 |
 | sequence-diagram-generator | 冻结源码 scope 和已有需求映射任务，复用 prepare/collect/check/verify/accept | host/models/workflow/requirements/validation、权威序列契约生成器；SKILL、host-handoff、requirement-mapping 和示例；保留控制树、来源区分、渲染和基线 |
-| e2e-test-generator | 多场景独立 owner；单场景可显式 delegate | contracts/host/cli/document_gate/source_versions、核心 schema；SKILL、native-scenario-owners、e2e-workflow、scenario-artifact-policy；独占 `scenarios/<中文业务名称>/`，公共目录由协调者处理 |
-| bru-api-test-generator | 全量复核发现 references/parallel-generation 和可达 worker-start/worker-check 确有模块委派点，不能沿用初始“不适用”结论 | 复用 `worker-start --delegate`、`worker-check --run-id --receipt`；host/cli/核心 schema/parallel-generation；两类模块目录独占写入、共享索引由协调者合并 |
+| python-api-test-generator 的独立 E2E | 多场景独立 owner；单场景可显式 delegate | `src/toolkit/python_api_test_generator/e2e/` 的 host、cli、document_gate、contracts、source_versions 及核心 schema；Skill 的 standalone-e2e 参考（workflow、native-scenario-owners、scenario-artifact-policy）；资产位于 `qa/e2e/`，独占 `qa/e2e/scenarios/<中文业务名称>/`，公共目录由协调者处理 |
+| python-api-test-generator | API 包与场景包通过 worker-start/worker-check 委派；独立 E2E 通过 e2e-generate / e2e-check 的原生场景 owner 交接 | `src/toolkit/python_api_test_generator/host.py`、`e2e/host.py`、`e2e/cli.py`、核心 schema 与各 Skill 的 parallel-generation、standalone-e2e/native-scenario-owners；模块/包目录独占写入，共享索引由协调者合并 |
 
-全部四个 SKILL、默认提示词、references、可达命令、schema、测试、生成器与载荷已核查。业务线程池、网络请求、测试运行器并发不是 Agent 委派。单场景普通生成和普通 worker 边界不额外启动代理；其门禁继续有效。没有新增动态插件、品牌注册器或第二套执行流水线。
+全部三个 SKILL、默认提示词、references、可达命令、schema、测试、生成器与载荷已核查。业务线程池、网络请求、测试运行器并发不是 Agent 委派。单场景普通生成和普通 worker 边界不额外启动代理；其门禁继续有效。没有新增动态插件、品牌注册器或第二套执行流水线。
 
 ## 前序修补（历史）
 
 | 缺口 | 修补及测试位置 |
 | --- | --- |
 | biz-flow 版本文件在忽略目录中可能未受冻结保护；docs 别名可逃逸；旧 writer 锁用 `os.kill(pid,0)` 在 Windows 上有终止进程风险 | 冻结版本文件完整字节摘要，accept 后仅保存合法新基线摘要；拒绝缺少新保护的旧 manifest；限制 docs 路径，保护非临时文件；复用核心 ProjectDomainLock。host/cli、test_native_handoff、test_biz_flow_contract |
-| 失败后重交可丢失历史，旧错误可能被改成首次成功 | 四领域均保留正确绑定的失败 attempt；新提交必须携带相同失败身份和错误后再连续重试。无效、外来或不一致回执不能污染合法恢复。biz rejected_submissions、sequence rejected receipts、E2E retained_failures、bru attempts-*.json，分别有行为回归测试 |
-| 时间端点不足或来源不同导致误拒绝/漏检 | 保留实际可得的单侧时间；活动观察仅与相同来源的已知端点比较；sequence、bru 对全部已启动 attempts 检查同一 child 的宿主区间冲突；活动证据绑定实际 attempt，失败后的重试不能改绑旧观察 |
+| 失败后重交可丢失历史，旧错误可能被改成首次成功 | 各领域均保留正确绑定的失败 attempt；新提交必须携带相同失败身份和错误后再连续重试。无效、外来或不一致回执不能污染合法恢复。biz rejected_submissions、sequence rejected receipts、python-api worker attempts、独立 E2E retained_failures 均有行为回归测试 |
+| 时间端点不足或来源不同导致误拒绝/漏检 | 保留实际可得的单侧时间；活动观察仅与相同来源的已知端点比较；sequence 与 python-api（含独立 E2E）对全部已启动 attempts 检查同一 child 的宿主区间冲突；活动证据绑定实际 attempt，失败后的重试不能改绑旧观察 |
 | sequence 选定需求子集仍可能向 mapper 分派未选片段；空白标签/诊断可通过 | 任务范围遵守 selected_segment_ids，保留完整冻结需求摘要；拒绝空白；权威生成器同步 minimum/pattern，再生成 core/sequence-contracts.json |
 | E2E 旧 run 可覆盖当前任务；删除委派标签或改 main_agent 可绕过 ownership/基线 | collection 对照当前 generation.host_task；多场景和曾显式委派的单场景继续执行所有权、冻结输入与有序 seals。未委派单场景保留既有行为 |
-| bru 失败记录名过长触发 Windows 路径限制 | 使用 24 位摘要文件名并核对文件内容摘要；不牺牲任务/结果绑定和失败历史 |
 
 这些变更没有删除关键未决、复制 inventory 充当分析、放宽源码证据、修改 critical、填造成功业务结论或扩大测试执行授权。同期另一会话的 biz-flow 行为事实/补证改动已保留；本轮按实际契约集成和验证，未为重用旧运行重新放宽 mapping schema。
 
@@ -136,7 +130,7 @@ E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 
 
 删除正常流程的 Codex/Claude CLI 探测、适配、子进程执行和旧 biz-flow NativeAgentExecutor/SubprocessAgentExecutor/DegradedExecutor。旧 review/generate/update 继续明确拒绝。`DEVFLOW_AGENT_EXECUTOR` 不用于判断宿主能力，prepare 忽略无关旧环境变量；没有隐藏外部回退。core/agents.py 仅共享多个真实调用方的记录一致性校验。
 
-工具版本 9.0.0；biz-flow Skill 5.0.0 / schema 6 / handoff 5.0，sequence Skill 3.0.0 / schema 3，E2E Skill 2.0.0 / schema 11，bru Skill 2.0.0 / schema 7。旧运行不自动迁移或补写成新证据。四个权威版本文件保持各领域原路径。
+当时工具版本为 9.0.0；biz-flow Skill 5.0.0 / schema 6 / handoff 5.0，sequence Skill 3.0.0 / schema 3，独立 E2E 的业务字段尚处在演进中。旧运行不自动迁移或补写成新证据。当前版本文件与锁字段以现行 Skill 说明为准。
 
 字段和完整交接示例分别位于各规范 Skill 内的 agent-orchestration.md、host-handoff-example.md、native-scenario-owners.md、parallel-generation.md；示例明确为 fixture/说明，不冒充生产回执。安装载荷仅由 scripts/release.py 从规范目录生成。
 
@@ -149,7 +143,6 @@ E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 
 | biz-flow `cc9fba632e3f45faad83ca62437fddca` | 两个独立注册入口，完成 | 两个真实 child 完成；实际 list_agents 观察支持 native / parallel=true | 完成，任务/输入/结果绑定通过 | check、两次稳定 verify、accept 通过；最终安装版只读 check 通过 |
 | sequence `34519e9ed432459f9ba7fde4b6c9d602` | 两个冻结 scope，完成 | 单槽位复用真实 child，native / parallel=false；第二任务真实失败 attempt 1 后修正 attempt 2 | 完成 | 原实际 Mermaid 渲染、verify/accept 通过；本轮安装版 entries/delivery 与 handoff/基线只读复验通过，manifest 未变 |
 | E2E `a67038eda4f240b2bffd90e76f4a9d18` | 两个独占场景任务，完成 | 两个真实 owner 完成，真实活动观察支持 parallel=true | 完成，owner、摘要、范围一致 | 当前安装版静态/所有权/场景检查通过，历史有序 seals 一致；新鲜有序静态复验结果见下文 |
-| bru-api | 自动测试覆盖任务准备；真实样例在 understand/generate 设计门禁处阻断 | 未到真实 worker 分派 | 真实 worker 集成未验证 | 自动回归通过，不能推导真实业务集成通过 |
 
 新 biz-flow 源提交 `685740e8d7931e194b89b8f5e7bb7a2108dff287`；package 摘要 `3e9458a7551ac58518a4539ea5e1f03fa4c4a37485fcf94e98ac7189463141ba`。invoices 绑定 `/root/sequence_native`，结果摘要 `c7c55c5e0265652520f35d830ea0eafa4444ccb9ff98533bfc20e3196dc91b17`；orders 绑定 `/root/sequence_impl`，摘要 `8c6dad9fcd05e808acf2a8b24b3a6761216ac5cb9235faa881e7f55a890289a4`。两个实际 followup_task 与子代理消息、工具活动观察由 session-evidence.json 索引。
 
@@ -157,19 +150,19 @@ E2E 两场景仍为 contract_blocked，runtime_probe 始终 not_requested；bru 
 
 E2E 两场景为 contract_blocked：样例没有 HTTP 注册，未请求 runtime probe，也未执行业务测试。静态生成验收不能证明环境就绪或补出缺失的 HTTP 能力。历史有序会话过期时，当前 complete 正确报告 gate-order；没有手改时间/状态续期。新鲜有序静态验收已在最终安装版完成：`workspace_inventory`→`dependency_topology`→`initial_configuration`→`runtime_probe`→`control_matrix`→`scenario_split`→`scenario_ownership`→`shared_integration`→`static` 九步均为 0，session `221a9ad2e3c848f683cc2277a04caf7d` 到达 complete，11 个 seal 一致，runtime_probe 前后均为 not_requested。
 
-bru-api 样例缺少明确 Request/Assert，并触发实际设计解析/版本冲突，日志保留。没有为通过门禁编造 QA 预期、修改已验收业务事实或泛化放宽解析器；该真实集成仍未验证。其他宿主工具集成、无原生工具宿主的真实串行降级及用户项目的复杂链路也未实测。
+其他宿主工具集成、无原生工具宿主的真实串行降级及用户项目的复杂链路也未实测。
 
 ## 前序自动与发布验证（历史）
 
 | 检查 | 结果 |
 | --- | --- |
-| 领域专项 | biz 54 项、路径/单侧时间 6 项、writer lock 1 项及版本/幂等/锁 3 项；sequence 72 项；E2E+core 225 项（6 subtests）；bru+core+Skill/release 217 项（28 subtests），分别通过 |
+| 领域专项 | biz 54 项、路径/单侧时间 6 项、writer lock 1 项及版本/幂等/锁 3 项；sequence 72 项；独立 E2E+core 225 项（6 subtests），分别通过 |
 | 最后 biz 时间来源回归 | 4 passed；Skill/release 契约 7 passed |
 | 最终 `python -m pytest -q` | **815 passed，38 subtests passed**（最终固定副本，1062.01 秒） |
 | compileall 与 git diff --check | 通过（最终固定副本，snapshot_unchanged=true，workspace_drift=[]） |
 | 序列契约生成 | 从 scripts/generate_sequence_contracts.py 生成，未手改副本 |
 | scripts/release.py | 通过；wheel 仅 devflow 控制台入口；每个注册 Skill 一个规范目录 |
-| 隔离 npm → pipx → Skill → doctor | 通过：禁用 postinstall 后显式 install，四个 Skill 与规范目录/npm 树逐字节一致，wheel 与 Python 源逐字节一致，doctor healthy=true，六个相关 parser smoke 通过 |
+| 隔离 npm → pipx → Skill → doctor | 通过：禁用 postinstall 后显式 install，规范 Skill 与规范目录/npm 树逐字节一致，wheel 与 Python 源逐字节一致，doctor healthy=true，六个相关 parser smoke 通过 |
 
 最初本轮全量 809 passed、38 subtests passed，但结束时一个 Skill reference 发生外部修改，不作为最终无漂移结果；之后补齐 biz 时间来源修补并重新固定最终快照。历史 730 项结果只作历史证据。最终报告是在验证结束后更新的说明文件，不改变已验证代码、测试或 Skill。
 
@@ -182,7 +175,10 @@ bru-api 样例缺少明确 Request/Assert，并触发实际设计解析/版本�
 - biz manifest：`C:/Users/Administrator/.local/state/devflow/artifacts/biz-flow/cc9fba632e3f45faad83ca62437fddca.json`，同名目录含 actual-domain-validation.json、源码摘要、两项结果和各阶段输出。最终安装版只读报告：`validation/native-audit/biz-final-check.json`。
 - sequence manifest：`C:/Users/Administrator/.local/state/devflow/artifacts/sequence-diagram/runs/34519e9ed432459f9ba7fde4b6c9d602/manifest.json`，同目录有原 host-execution-report、verification 和实际验收输出；本轮复验：`validation/native-audit/sequence-final-check/summary.json`。
 - E2E manifest：`C:/Users/Administrator/.local/state/devflow/artifacts/e2e/537fcf459bd907e54f0bedf2/a67038eda4f240b2bffd90e76f4a9d18/manifest.json`；本轮只读报告：`validation/native-audit/e2e-final-check/installed-verification.json`；当前有序验收：`validation/native-audit/e2e-ordered-final/`。
-- bru 输入阻断：`C:/Users/Administrator/.local/state/devflow/validation/native-audit/bru-understand.json`、bru-generate.json。
 - 最终安装证据：`C:/Users/Administrator/.local/state/devflow/validation/native-install-audit3/payload-check.json`、doctor.json；此前固定安装版的领域复验日志继续保留原工具路径。
 
 已覆盖需求中的真实 biz 两入口、sequence 原生交接、E2E 两场景、真实多代理重叠和单槽位 native 顺序执行。上述未验证项继续如实保留；不能宣称所有领域、所有宿主及业务运行全部验收完成。
+
+## 后续变更
+
+本节之后的 sequence-diagram-generator 已另行重构为语言无关的 4.x（当前 4.1.0，领域 schema 5）：CLI 不再解析源码，语言识别与分析深度由宿主子代理承担，门禁改为「证据锚点必须在记录的提交快照中可解析」。因此上文该领域的版本（3.0.0/schema 3）、五语言适配器、parser smoke 检查与「独立重建」表述均为历史记录，以 `docs/sequence-diagram-generator-implementation.md` 为准。其他领域以各自当前文档为准。

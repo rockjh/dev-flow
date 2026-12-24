@@ -1,0 +1,140 @@
+{
+  "GETTASK_GET_TASKS_TASKID_INVALID_FORMAT_TASKID": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "path_params": {
+        "taskId": "__INVALID_FORMAT__"
+      }
+    }
+  },
+  "GETTASK_GET_TASKS_TASKID_INVALID_MINLENGTH_X_TENANT_ID": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": ""
+      },
+      "path_params": {
+        "taskId": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  "GETTASK_GET_TASKS_TASKID_MISSING_X_TENANT_ID": {
+    "business": {
+      "omit_headers": [
+        "X-Tenant-Id"
+      ],
+      "path_params": {
+        "taskId": "00000000-0000-4000-8000-000000000001"
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_BOUNDARY_PAGE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "page": 0
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_BOUNDARY_PAGESIZE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "pageSize": 0
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_MAXIMUM_PAGESIZE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "pageSize": 101
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "page": 0
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_MINIMUM_PAGESIZE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "pageSize": 0
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_MINLENGTH_X_TENANT_ID": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": ""
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_SORT": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "sort": "__INVALID_ENUM__"
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_INVALID_STATUS": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "status": "__INVALID_ENUM__"
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_MISSING_X_TENANT_ID": {
+    "business": {
+      "omit_headers": [
+        "X-Tenant-Id"
+      ]
+    }
+  },
+  "LISTTASKS_GET_TASKS_TASK_LIST_EMPTY": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "page": 1,
+        "pageSize": 20,
+        "status": "completed"
+      }
+    }
+  },
+  "LISTTASKS_GET_TASKS_TASK_LIST_PAGE": {
+    "business": {
+      "headers": {
+        "X-Tenant-Id": "${X_TENANT_ID}"
+      },
+      "params": {
+        "page": 1,
+        "pageSize": 20,
+        "sort": "createdAt.desc"
+      }
+    }
+  }
+}

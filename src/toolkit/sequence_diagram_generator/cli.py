@@ -6,7 +6,6 @@ from dataclasses import replace
 
 from ..core.errors import DevflowError, ExitCode
 from .acceptance import ArtifactCommitter
-from .adapters.registry import AdapterRegistry
 from .documents import SequenceRenderer
 from .feishu import FeishuLayoutBuilder, FeishuPublisher, FeishuStructureValidator
 from .host import HostHandoff
@@ -28,7 +27,7 @@ class _Parser(argparse.ArgumentParser):
 
 def build_workflow(context):
     repository, validator = RunRepository(), FlowValidator()
-    return SequenceWorkflow(SourceReader(context), ProjectScanner(AdapterRegistry()), HostHandoff(validator),
+    return SequenceWorkflow(SourceReader(context), ProjectScanner(), HostHandoff(validator),
                             RequirementMapper(), SequenceRenderer(), validator, repository, ArtifactCommitter(repository),
                             FeishuPublisher(repository, FeishuLayoutBuilder(), FeishuStructureValidator()))
 
@@ -67,10 +66,8 @@ def _parser():
     discover.add_argument("--source-anchor", default="")
     discover.add_argument("--out", default="")
     prepare = common("prepare")
-    selection = prepare.add_mutually_exclusive_group()
-    selection.add_argument("--all-entries", action="store_true")
-    selection.add_argument("--all-segments", action="store_true")
-    prepare.add_argument("--entry-id", action="append", default=[])
+    prepare.add_argument("--all-segments", action="store_true")
+    prepare.add_argument("--entry", action="append", default=[])
     prepare.add_argument("--segment-id", action="append", default=[])
     prepare.add_argument("--out", default="")
     prepare.add_argument("--confirm", action="store_true")
@@ -92,6 +89,9 @@ def _parser():
     publish.add_argument("--execution-approval", default="")
     publish.add_argument("--reference-bundle")
     publish.add_argument("--receipt")
+    publish.add_argument("--delivery-type", choices=("sequence-diagram", "native-board-cards"), default="")
+    publish.add_argument("--publication-method", default="")
+    publish.add_argument("--type-change-selection", default="")
     return parser
 
 
@@ -137,7 +137,7 @@ def main(argv=None):
             raise DevflowError("INVALID_ARGUMENT", "description intent requires description input", ExitCode.ARGUMENT)
         result = workflow.discover(DiscoverRequest(context, "requirement" if requirement else "description" if description else "code", intent, tuple(args.entry), requirement, description, args.source_anchor, args.out))
     elif args.command == "prepare":
-        result = workflow.prepare(PrepareRequest(context, args.run_id, tuple(args.entry_id), args.all_entries, args.confirm, args.execution_mode, args.execution_approval, tuple(args.segment_id), args.all_segments))
+        result = workflow.prepare(PrepareRequest(context, args.run_id, tuple(args.entry), args.confirm, args.execution_mode, args.execution_approval, tuple(args.segment_id), args.all_segments))
     elif args.command == "collect":
         original = Path(args.results).absolute()
         if original.is_relative_to(context.project) and not original.resolve().is_relative_to(context.project):
@@ -150,7 +150,8 @@ def main(argv=None):
     elif args.command == "publish":
         result = workflow.publish(PublishRequest(context, args.run_id, args.stage, args.target, args.write_scope, args.execution_approval,
                                                  Path(args.reference_bundle).resolve() if args.reference_bundle else None,
-                                                 Path(args.receipt).resolve() if args.receipt else None))
+                                                 Path(args.receipt).resolve() if args.receipt else None,
+                                                 args.delivery_type, args.publication_method, args.type_change_selection))
     elif args.command == "clean":
         result = workflow.clean(context, args.run_id, args.all)
     else:
