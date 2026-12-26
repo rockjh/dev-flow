@@ -1,0 +1,80 @@
+{
+  "tool_versions": {
+    "whiteboard-cli": "0.2.13",
+    "node": "v24.22.3",
+    "mmdc": "12.0.0",
+    "python": "Python 3.13.14",
+    "whiteboard_cli_sha256_chunk": "1C851A31EF500B82C252FD653F7643AB44A5A11C8481DC1F0D01DA7C02EAADC4",
+    "whiteboard_cli_chunk_note": "全局已安装 @larksuite/whiteboard-cli@0.2.13 的 dist/chunk.B5pg3CB8.js；本任务未升级/修改二进制。"
+  },
+  "files": {
+    "chain-matrix.json": {
+      "bytes": 19143,
+      "sha256": "96e016eabce91cc0d54f5d015f2691f0d77da5fb0ee23121b5a2d371c8cd25fd"
+    },
+    "local-frame.mmd": {
+      "bytes": 423,
+      "sha256": "b2bc4b7bf3ec5ac5d13598edb27951da7b0c549505cab4647372f7689dafe128"
+    },
+    "local-frame.original.condition-measurement.json": {
+      "bytes": 1899,
+      "sha256": "a6e85754a92133adc217142dbbfa27c05ad15d62f23f3099d5f728b1ce41be5b"
+    },
+    "local-frame.original.frames-preview.png": {
+      "bytes": 21710,
+      "sha256": "4c02cb1028361a6064e091511af479bbe392d62cee450cdc44425ae109b85fc8"
+    },
+    "local-frame.original.measurement.json": {
+      "bytes": 1691,
+      "sha256": "9f8961064eb86537c26390b80ae283ff5b12eeb3679a2269725adefd254375fb"
+    },
+    "local-frame.original.png": {
+      "bytes": 97903,
+      "sha256": "95207d287b60a705a38c8b7b005df15058e0cfe3f750d83e450fdcf039e99347"
+    },
+    "local-frame.raw.json": {
+      "bytes": 36416,
+      "sha256": "76a2ea1f0118c07c7fbd593fe75123fcaa411a7330bc2ca6f5f735c5e694cb17"
+    },
+    "local-normalized-widened.raw.json": {
+      "bytes": 36527,
+      "sha256": "964ab41dceca14589fdec264eb558f9ae6424344c78bfaf5b5f2771e5c70e321"
+    },
+    "local-normalized-widened.summary.json": {
+      "bytes": 1236,
+      "sha256": "cfb6fb1b6dce9c553f1413ca99906c3d10ca66e720976fca28b895f812109ad5"
+    },
+    "local-normalized.raw.json": {
+      "bytes": 37807,
+      "sha256": "eae78b0369418777936778a9cc96fea86f0cc0d8dcb31304afd2281a32187940"
+    },
+    "local-normalized.stdout.txt": {
+      "bytes": 2495,
+      "sha256": "592a24a290c9e341a3036578df09b6ce9553c4929616729142096edb1ff9b705"
+    },
+    "local-widened.raw.json": {
+      "bytes": 36413,
+      "sha256": "c91ef6b5b36cc1301220dfac60dbcfd702c09d3fc3e0a33936235c493a98b691"
+    },
+    "local-widened.stdout.txt": {
+      "bytes": 2495,
+      "sha256": "592a24a290c9e341a3036578df09b6ce9553c4929616729142096edb1ff9b705"
+    },
+    "local-widened.summary.json": {
+      "bytes": 1220,
+      "sha256": "f1cf794a86171a7247e3135b84d0c603a605af7b7b9a01abb0a07de76b6296b1"
+    },
+    "measure-rerun.log.txt": {
+      "bytes": 1719,
+      "sha256": "f557b00519a87be18b9758e9f41571b50e0b8020e527cc892a8b69bc96deaa8b"
+    },
+    "measure_local_png.py": {
+      "bytes": 3102,
+      "sha256": "ad7b36cf12a3e63f56ec828d116359e6f5fc4af3d364eb784926b43ab729e295"
+    },
+    "summarize_local_evidence.py": {
+      "bytes": 2493,
+      "sha256": "266f3ae19ac709ac07029b84c92f486c94b7c6abba981d620d135d0fdfe90def"
+    }
+  }
+}

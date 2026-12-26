@@ -28,7 +28,11 @@ def _displayed_step_ids(tree):
 
 
 def _ordered_participants(tree, steps, names, entry=None):
-    """生命线从左到右：入口最左，其余按消息首次出现的顺序。"""
+    """生命线从左到右：入口最左，其余按消息首次出现的顺序。
+
+    未进入任何消息的声明没有可证明的位置，不能再用名称字母序充当业务顺序；
+    调用方须在冻结模型里提供首次访问或明确位置依据。
+    """
     names = set(names)
     displayed = tuple(_displayed_step_ids(tree))
     if not entry and displayed:
@@ -41,23 +45,34 @@ def _ordered_participants(tree, steps, names, entry=None):
         for name in endpoints:
             if name in names and name not in ordered:
                 ordered.append(name)
-    return ordered + sorted(names - set(ordered))
+    unresolved = sorted(names - set(ordered))
+    if unresolved:
+        raise ValueError("PARTICIPANT_ORDER_UNRESOLVED: " + ", ".join(unresolved)
+                         + "；缺少首次访问或明确位置依据")
+    return ordered
 
 
 class SequenceRenderer:
-    def _diagram(self, tree, steps, labels, filename, view, block_evidence, root_name=None):
+    def _diagram(self, tree, steps, labels, filename, view, block_evidence, root_name=None, boundaries=()):
         roles = {}
+        declared = {item.alias: item for item in boundaries}
         for step in steps.values():
             for name, role in ((step.sender, step.sender_role), (step.receiver, step.receiver_role)):
+                if name in declared:
+                    role = declared[name].role
                 if name in roles and roles[name] != role:
-                    if {roles[name], role} <= {"external", "service"}:
+                    if {roles[name], role} <= {"external", "service"} and name not in declared:
                         role = "service"  # The source declaration refines a dependency boundary.
                     else:
                         raise ValueError(f"PARTICIPANT_ROLE_CONFLICT: {name}")
                 roles[name] = role
+        for name, item in declared.items():
+            if name in roles and roles[name] != item.role:
+                raise ValueError(f"PARTICIPANT_ROLE_CONFLICT: {name}")
+            roles.setdefault(name, item.role)
         entry_name = root_name
         if root_name:
-            roles[root_name] = "service"
+            roles[root_name] = declared[root_name].role if root_name in declared else "service"
         names = _ordered_participants(tree, steps, roles, entry_name)
         root_name = root_name or next((step.sender for step in steps.values() if roles[step.sender] in TECHNICAL_ROLES), None)
         root_name = root_name or next((name for name in names if roles[name] in TECHNICAL_ROLES), None)
@@ -168,7 +183,7 @@ class SequenceRenderer:
                                   for symbol in scope.symbols if symbol.symbol_id in labels}
             mermaid, positions = self._diagram(scope.sequence, steps, {**labels, **participant_labels}, filename,
                                                "implementation", block_evidence,
-                                               root_name=scope.scope.symbol.qualified_name)
+                                               root_name=scope.scope.symbol.qualified_name, boundaries=scope.boundaries)
             by_step = {position.target_id: position for position in positions}
             positions += tuple(DiagramPosition(operation.operation_id, filename, by_step[operation.call_site_id].tree_path,
                                               operation.evidence_ids) for operation in scope.external
@@ -186,13 +201,15 @@ class SequenceRenderer:
                 evidence = tuple(proposed.source_ids) or tuple(segment for rid in proposed.requirement_ids if rid in by_requirement for segment in by_requirement[rid].segment_ids)
                 step = FlowStep(proposed.step_id, "requirement-plan", proposed.kind, proposed.sender, proposed.receiver,
                                 proposed.label + " [" + ", ".join(proposed.requirement_ids) + "]", "", evidence,
-                                sender_role=proposed.sender_role, receiver_role=proposed.receiver_role)
+                                sender_role=proposed.sender_role, receiver_role=proposed.receiver_role,
+                                sender_resource=proposed.sender_resource, receiver_resource=proposed.receiver_resource)
                 steps[step.step_id] = step
                 seq.append(SequenceStep(step.step_id))
             tree = annotations.proposed_sequence or SequenceBlock(stable_id("B", "proposal", tuple(steps)), "sequence", "拟议流程", (SequenceArm("", "", tuple(seq)),))
             filename = "proposal.md"
             control_evidence = {c.control_id: tuple(segment for rid in c.requirement_ids for segment in by_requirement[rid].segment_ids) for c in annotations.proposed_controls}
-            mermaid, positions = self._diagram(tree, steps, {}, filename, "proposal", control_evidence)
+            mermaid, positions = self._diagram(tree, steps, {}, filename, "proposal", control_evidence,
+                                               boundaries=annotations.proposed_boundaries)
             names = _ordered_participants(tree, steps, {s.sender for s in steps.values()} | {s.receiver for s in steps.values()})
             markdown = "# 需求流程方案\n\n目的：表达有来源依据的目标流程；待实现内容不作为源码事实。\n\n参与方：" + "、".join(names) + "。\n\n关键流程：每个步骤标明 R-ID，与当前实现分别验收。\n\n```mermaid\n" + mermaid + "```\n\n"
             for r in requirement_report.requirements:

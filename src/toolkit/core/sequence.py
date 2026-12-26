@@ -37,10 +37,133 @@ def display_width(value):
 # 标识符、表名、主题、URL 等 ASCII 连续串是不可拆的语义单元；中文词组整体折行；
 # 中文括号说明“（…）”与前缀绑定成一个原子，避免把表名和它的业务说明拆到两行。
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_.:/#@$%+=&?~-]+")
+# URL 与 HTTP 路径里的占位符、query 都属于同一语义单元；先于通用标识符识别，
+# 避免“{id}”被当成散字符后再把占位符拆开。
+_URL_TOKEN = re.compile(r"(?:https?://|/)[A-Za-z0-9_{}./:%@!$&'()*+,;=~?\-]+", re.IGNORECASE)
 _CJK_RUN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 _BR = "<br/>"
 # 超长标识符只在分隔符之后折行，避免把表名/主题拆成无意义片段。
 _IDENTIFIER_SEPARATORS = re.compile(r"(?<=[_./:-])")
+
+
+def looks_like_url(value):
+    """只识别有明确 URL 轮廓的标识：scheme URL、scheme 相对地址或绝对路径。"""
+    return re.match(r"(?:https?://|//|/(?=[^\s/]))", str(value), re.IGNORECASE) is not None
+
+
+def url_break_offsets(value):
+    """返回 URL 可折行的字符偏移：完整 segment 的“/”后或完整 query 参数边界。
+
+    主机、端口、scheme、占位符、query 键值、fragment 内部都不可折行。
+    偏移表达“前一行包含 text[:offset]，后一行从 text[offset:] 开始；顺序拼接不变”。
+    """
+    text = str(value)
+    length = len(text)
+    offsets = set()
+    if re.match(r"https?://", text, re.IGNORECASE):
+        pos = text.index("://") + 3
+        while pos < length and text[pos] not in "/?#":
+            pos += 1
+        authority_end = pos
+        path_start = pos if pos < length and text[pos] == "/" else None
+        search_from = authority_end
+    elif text.startswith("//"):
+        pos = 2
+        while pos < length and text[pos] not in "/?#":
+            pos += 1
+        authority_end = pos
+        path_start = pos if pos < length and text[pos] == "/" else None
+        search_from = authority_end
+    elif text.startswith("/"):
+        path_start, search_from = 0, 0
+    else:
+        return frozenset()
+
+    # 占位符内部不参与边界识别；路径在首个 query 或 fragment 前结束。
+    path_end, qmark, depth = length, None, 0
+    for index in range(search_from, length):
+        char = text[index]
+        if char == "{":
+            depth += 1
+            continue
+        if char == "}" and depth:
+            depth -= 1
+            continue
+        if depth:
+            continue
+        if char in "?#":
+            path_end = index
+            if char == "?":
+                qmark = index
+            break
+
+    start = path_start if path_start is not None else path_end
+    depth = 0
+    for index in range(start, path_end):
+        char = text[index]
+        if char == "{":
+            depth += 1
+            continue
+        if char == "}" and depth:
+            depth -= 1
+            continue
+        if depth or char != "/":
+            continue
+        boundary = index + 1
+        # 只有确实存在下一段时才是 segment 边界；绝对路径开头的“/”不是边界。
+        if boundary >= path_end or (start == 0 and index == 0):
+            continue
+        if text[boundary] in "/?#":
+            continue
+        offsets.add(boundary)
+
+    if qmark is not None:
+        hash_pos = text.find("#", qmark + 1)
+        query_end = hash_pos if hash_pos != -1 else length
+        if qmark > 0:
+            offsets.add(qmark)
+        if qmark + 1 < query_end and text[qmark + 1] not in "&?#":
+            offsets.add(qmark + 1)
+        depth = 0
+        for index in range(qmark + 1, query_end):
+            char = text[index]
+            if char == "{":
+                depth += 1
+                continue
+            if char == "}" and depth:
+                depth -= 1
+                continue
+            if depth or char != "&":
+                continue
+            offsets.add(index)
+            if index + 1 < query_end and text[index + 1] not in "&?#":
+                offsets.add(index + 1)
+    return frozenset(offset for offset in offsets if 0 < offset < length)
+
+
+def _split_url_token(token, width, *, max_line_width=TEXT_MAX_LINE_WIDTH):
+    """只在 URL 合法边界折行；单个过长 segment/主机不拆，留给宽度门禁拒绝。"""
+    offsets = sorted(url_break_offsets(token))
+    if not offsets:
+        return [token]
+    pieces, start = [], 0
+    while display_width(token[start:]) > max_line_width:
+        fitting = [offset for offset in offsets
+                   if offset > start and display_width(token[start:offset]) <= width]
+        if fitting:
+            cut = max(fitting)
+        else:
+            later = [offset for offset in offsets if offset > start]
+            if not later:
+                break
+            cut = min(later)
+        if cut <= start:
+            break
+        pieces.append(token[start:cut])
+        start = cut
+    if start < len(token):
+        pieces.append(token[start:])
+    return pieces or [token]
 
 
 def _join_parenthetical_breaks(value):
@@ -83,6 +206,11 @@ def _layout_atoms(value):
                     atoms.append(("group", group))
                 index = end + 1
                 continue
+        match = _URL_TOKEN.match(value, index)
+        if match:
+            atoms.append(("url", match.group(0)))
+            index = match.end()
+            continue
         match = _IDENTIFIER.match(value, index)
         if match:
             atoms.append(("identifier", match.group(0)))
@@ -148,7 +276,8 @@ def _wrap_tokens(value, width):
             continue
         token_width = display_width(token)
         if token_width > TEXT_MAX_LINE_WIDTH:
-            pieces = _split_long_token(token, width, identifier=kind == "identifier")
+            pieces = (_split_url_token(token, width) if kind == "url"
+                      else _split_long_token(token, width, identifier=kind == "identifier"))
             space = 1 if pending_space and current else 0
             # 超长标识符的首段仍可并入当前行，避免把“topic: <名称>”拆成孤行。
             if current and size + space + display_width(pieces[0]) <= TEXT_MAX_LINE_WIDTH:
@@ -162,7 +291,7 @@ def _wrap_tokens(value, width):
             pending_space = False
             continue
         space = 1 if pending_space and current else 0
-        limit = TEXT_MAX_LINE_WIDTH if kind in {"identifier", "group"} else width
+        limit = TEXT_MAX_LINE_WIDTH if kind in {"identifier", "group", "url"} else width
         if current and size + space + token_width > limit:
             flush()
             space = 0

@@ -48,7 +48,7 @@ _PROTECTED_NAMES = {"prod", "prd", "live", "production"}
 
 
 @qa_workspace.cached_command
-def _locked(argv: list[str], action, *, init=False, publish=False, report_input_gates=False, clean=False):
+def _locked(argv: list[str], action, *, init=False, publish=False, report_input_gates=False, clean=False, discover=False):
     if any(value in {"-h", "--help"} for value in argv):
         return action()
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
@@ -78,7 +78,12 @@ def _locked(argv: list[str], action, *, init=False, publish=False, report_input_
                 return fail("独立测试仓的 biz-flow 命令需要 --service <服务ID>")
             run = args.run_id or args.resume
             frozen = workspace.read_json(workspace.state_path(run)) if run else None
-            scope = workspace.resolve_scope(args.project, args.service, target=args.commit,
+            target = args.commit
+            # discover/init/clean 不继承旧记录；其余命令未传 --commit 且未指定运行或恢复时
+            # 沿用最近一次 discover 冻结的目标，避免业务仓 HEAD 前进使在途候选失配。
+            if target is None and not run and not (init or clean or discover):
+                target = workspace.read_discovery_target(args.project, args.service, configuration)
+            scope = workspace.resolve_scope(args.project, args.service, target=target,
                                             frozen=frozen, configuration=configuration)
             requested = args.docs_root
             if requested is not None and (".." in requested.parts or qa_workspace.local_path(scope.project / requested) != scope.docs()):
@@ -126,10 +131,31 @@ def _paths(args):
     return project, _docs_root(project, args.docs_root)
 
 
-def _target(args):
+_OVERVIEW_GIT_VERSION = re.compile(r"^Git 版本：([0-9a-f]{40}|[0-9a-f]{64})$", re.M)
+
+
+def _recorded_overview_target(docs_root: Path) -> str | None:
+    """读取单仓总览记录的发现提交；总览缺失或格式不符时返回 None，由调用方回退当前 HEAD。"""
+    try:
+        text = (docs_root / "业务流程覆盖总览.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+    match = _OVERVIEW_GIT_VERSION.search(text)
+    return match.group(1) if match else None
+
+
+def _target(args, *, recorded=True, docs_root=None):
     scope = _SCOPE.get()
     if scope is None:
-        return args.commit
+        if args.commit:
+            return args.commit
+        if not recorded:
+            return None
+        if docs_root is None:
+            docs_root = _docs_root(args.project.resolve(), args.docs_root)
+        # 单仓模式的冻结基线记录在总览的 “Git 版本：<sha>” 行；仅显式 --commit 或
+        # discover 本身才按当前 HEAD 重新确定目标。
+        return _recorded_overview_target(docs_root)
     if args.commit and args.commit != scope.target:
         raise ValueError("TARGET_SCOPE_MISMATCH")
     return scope.target
@@ -515,7 +541,7 @@ def _read_manifest(path: Path) -> dict[str, object]:
 
 def discover_command(argv: list[str]) -> int:
     print("progress stage=discover", file=sys.stderr)
-    return _locked(argv, lambda: _discover_command_unlocked(argv))
+    return _locked(argv, lambda: _discover_command_unlocked(argv), discover=True)
 
 
 def _conversation_overview(result: ScanResult, proposal: dict[str, object], docs_root: Path) -> str:
@@ -568,10 +594,12 @@ def _discover_command_unlocked(argv: list[str]) -> int:
         parser.error("--refresh 需要显式指定 --project 和 --service")
     if scope:
         if args.refresh and scope.candidate_record.exists():
+            workspace.record_discovery(scope)
             print(json.dumps({"status": "candidate_exists", "stage": "entries",
                               "artifact_path": str(docs_root / workspace.OVERVIEW)}, ensure_ascii=False))
             return 0
         if not args.refresh and not scope.candidate_record.exists() and (accepted := _published(scope)):
+            workspace.record_discovery(scope)
             print(json.dumps({**accepted, "status": "up_to_date", "stage": "entries",
                               "mermaid_layout": _layout_status(accepted),
                               "change_review_summary": _change_review_summary(accepted)}, ensure_ascii=False))
@@ -581,13 +609,15 @@ def _discover_command_unlocked(argv: list[str]) -> int:
         print(f"ERROR: {error}", file=sys.stderr)
         return 8
     try:
-        result = scan(project, _target(args), entry_only=True)
+        result = scan(project, _target(args, recorded=False), entry_only=True)
     except Exception as exc:
         print(f"ERROR: biz-flow entry scan failed: {exc}", file=sys.stderr)
         return 8
     discovery_path, module_map_path = write_discovery(result, docs_root)
     proposal = _read_json(module_map_path) or {}
     directory_errors = write_entry_directory(result, docs_root, proposal)
+    if scope:
+        workspace.record_discovery(scope)
     print(_conversation_overview(result, proposal, docs_root))
     _remove_transient_artifacts(docs_root)
     print(
@@ -598,6 +628,10 @@ def _discover_command_unlocked(argv: list[str]) -> int:
         print(json.dumps({"status": "pending-confirmation", "stage": "entries", "source_commit": scope.target,
                           "artifact_path": str(docs_root / workspace.OVERVIEW), "docs_root": str(scope.docs()),
                           "services": list(scope.services)}, ensure_ascii=False))
+    else:
+        print(json.dumps({"status": "pending-confirmation", "stage": "entries", "source_commit": result.git.target,
+                          "artifact_path": str(docs_root / workspace.OVERVIEW), "docs_root": str(docs_root)},
+                         ensure_ascii=False))
     for error in directory_errors:
         print(f"ERROR: {error}", file=sys.stderr)
     return 8 if directory_errors or result.unresolved else 0
@@ -1796,7 +1830,7 @@ def _prepare(argv):
                 return 0
             if not scope.candidate_record.is_file():
                 raise ValueError("ENTRY_DIRECTORY_STALE: rerun discover")
-        shallow = scan(project, _target(args), entry_only=True)
+        shallow = scan(project, _target(args, docs_root=docs_root), entry_only=True)
         if shallow.unresolved and not args.module:
             raise ValueError("ENTRY_CLASSIFICATION_UNRESOLVED: " + "; ".join(shallow.unresolved))
         if not _overview_source_matches(docs_root, shallow):
@@ -2115,7 +2149,7 @@ def _check(argv):
                               "gates": workspace.read_json(Path(accepted["verify_report"]))["gates"]}, ensure_ascii=False))
             return 0
         if args.stage == "entries":
-            return _check_entry_directory(project, docs, _target(args))
+            return _check_entry_directory(project, docs, _target(args, docs_root=docs))
         path, manifest = (run_path(args.run_id), _read_manifest(run_path(args.run_id))) if args.run_id else _current_manifest(project)
         _match_run(project, docs, manifest)
         if (scope := _SCOPE.get()) is not None and manifest["status"] == "accepted" and manifest["module_filter"] is None and manifest["purpose"] == "generate":
@@ -2354,6 +2388,21 @@ def _clean(argv):
                 raise ValueError("CANDIDATE_PATH_UNSAFE")
         shutil.rmtree(scope.candidate.parent)
         removed += 1
+    if scope and args.all:
+        try:
+            discovered = workspace.read_discovery_target(scope.project, scope.service, scope.configuration)
+            if discovered and discovered != scope.target:
+                other = workspace.resolve_scope(scope.project, scope.service, target=discovered,
+                                                configuration=scope.configuration)
+                if other.candidate.parent.is_dir():
+                    for path in snapshot_cleanup_files(other.candidate.parent):
+                        if path.stat().st_nlink != 1:
+                            raise ValueError("CANDIDATE_PATH_UNSAFE")
+                    shutil.rmtree(other.candidate.parent)
+                    removed += 1
+        except (DevflowError, OSError, ValueError, SubprocessError):
+            pass
+        removed += workspace.clear_discoveries(scope)
     print(json.dumps({"removed": removed, "state_root": str(root)}, ensure_ascii=False))
     return 0
 
@@ -2598,31 +2647,6 @@ def main(argv=None):
         return 0
     if args[0] not in commands:
         parser.error(f"unsupported command: {args[0]}")
-    # 对外写入入口必须显式绑定测试仓服务。旧文档只允许检查和迁移。
-    if args[0] in {"init", "discover", "prepare", "collect", "accept"} and not {"-h", "--help"}.intersection(args):
-        selection = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-        _project(selection)
-        options, _ = selection.parse_known_args(args[1:])
-        if not options.service:
-            project = options.project.resolve()
-            try:
-                error = _write_scope_error(project, _docs_root(project, options.docs_root))
-                if not error:
-                    with ProjectDomainLock(project, "biz-flow"):
-                        error = "请指定 --project <独立测试仓> --service <已登记服务>，业务仓只读"
-            except (DevflowError, OSError, ValueError) as exc:
-                error = str(exc)
-            print(f"ERROR: {error}", file=sys.stderr)
-            return 8
-    # review-changes 是只读命令，不进入上面的写入入口集合；但它按测试仓服务读取版本锁基线，
-    # 因此同样要求显式绑定测试仓服务，错误格式与写入入口保持一致。
-    if args[0] == "review-changes" and not {"-h", "--help"}.intersection(args):
-        selection = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-        _project(selection)
-        options, _ = selection.parse_known_args(args[1:])
-        if not options.service:
-            print("ERROR: 请指定 --project <独立测试仓> --service <已登记服务>，业务仓只读", file=sys.stderr)
-            return 8
     if args[0] == "clean":
         try:
             return clean_command(args[1:])

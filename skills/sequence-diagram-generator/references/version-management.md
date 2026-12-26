@@ -1,6 +1,6 @@
 # Version and ownership
 
-The only project baseline is `docs/sequence-diagram/sequence-diagram-generator-version.json`. Init preserves a valid existing baseline and rejects incompatible Skill versions. The baseline records both the committed `source_commit` and its content `source_fingerprint`; a changed commit with an unchanged tree is a no-op, while a changed fingerprint requires a new run. It is not an operation lock; core locks live externally and use the OS lock for the normalized project/domain key.
+The only project baseline is `docs/sequence-diagram/sequence-diagram-generator-version.json`. Init preserves a valid existing baseline and rejects incompatible Skill versions. A run is bound to the full committed source SHA frozen at `discover` and reads only that frozen commit in prepare/collect/check/verify/accept. Later commits in the business repository do not invalidate the in-flight run or change its target; a new commit requires a new `discover`/run. `accept` records the frozen SHA as the baseline `source_commit` together with its content `source_fingerprint`. The baseline is not an operation lock; core locks live externally and use the OS lock for the normalized project/domain key.
 
 Accept rechecks sources, verification and the whole parent-baseline digest under the project-domain lock. Only registered generated assets with unchanged hashes may be replaced/deleted. Unregistered files, edited assets, case collisions, reserved Windows names and path escapes stop. Two prepared runs cannot both advance the same parent baseline.
 

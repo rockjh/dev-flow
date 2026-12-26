@@ -1,0 +1,175 @@
+{
+  "source": "existing saved read-back; copied read-only from the 2026-12-21 local evidence directory; no network call in this task",
+  "inputs": {
+    "saved-loop-readback.svg": "c5a58bbe118a76156ef405ec6bf30be2b460e3031eb296341c39c94b9ecc6a9c",
+    "saved-loop-readback.raw.json": "350ce9df00f664360848946f36758b3fd1ca96968ebaa8f843fbba5c4736afb3"
+  },
+  "control_text_geometry": {
+    "status": "failed",
+    "measurement_basis": "actual-svg-text-tspans-line-baselines",
+    "targets": 1,
+    "rows": [
+      {
+        "frame_id": "f7:6",
+        "frame_kind": "loop",
+        "role": "title",
+        "row_index": null,
+        "raw_text": "loop",
+        "svg_text": "loop",
+        "line_count": 4,
+        "single_glyph_lines": 4,
+        "lines": [
+          {
+            "index": 0,
+            "text": "l",
+            "x": 5.795,
+            "baseline_y": 24.471,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 1,
+            "text": "o",
+            "x": 3.62,
+            "baseline_y": 44.743,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 2,
+            "text": "o",
+            "x": 3.62,
+            "baseline_y": 65.015,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 3,
+            "text": "p",
+            "x": 3.49,
+            "baseline_y": 85.287,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          }
+        ],
+        "layout_bbox": {
+          "x": 3.49,
+          "y": 11.871,
+          "width": 10.705,
+          "height": 76.916,
+          "basis": "estimated-from-actual-svg-lines"
+        },
+        "vertical_character_stacking": true,
+        "status": "failed",
+        "problems": [
+          "控制框 f7:6 的标题文案 'loop' 被排成 4 行，单字符行 4/4，SVG 基线 y=[24.471, 44.743, 65.015, 85.287]，布局盒={'x': 3.49, 'y': 11.871, 'width': 10.705, 'height': 76.916, 'basis': 'estimated-from-actual-svg-lines'}：逐字纵排，不是可读的横排/语义多行"
+        ]
+      },
+      {
+        "frame_id": "f7:6",
+        "frame_kind": "loop",
+        "role": "condition",
+        "row_index": 2,
+        "raw_text": "[每个批次]",
+        "svg_text": "[每个批次]",
+        "line_count": 6,
+        "single_glyph_lines": 6,
+        "lines": [
+          {
+            "index": 0,
+            "text": "[",
+            "x": 8.0,
+            "baseline_y": 24.471,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 1,
+            "text": "每",
+            "x": 8.0,
+            "baseline_y": 44.743,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 2,
+            "text": "个",
+            "x": 8.0,
+            "baseline_y": 65.015,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 3,
+            "text": "批",
+            "x": 8.0,
+            "baseline_y": 85.287,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 4,
+            "text": "次",
+            "x": 8.0,
+            "baseline_y": 105.559,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          },
+          {
+            "index": 5,
+            "text": "]",
+            "x": 8.0,
+            "baseline_y": 125.831,
+            "font_size": 14.0,
+            "character_count": 1,
+            "single_glyph": true
+          }
+        ],
+        "layout_bbox": {
+          "x": 8.0,
+          "y": 11.871,
+          "width": 14.0,
+          "height": 117.46,
+          "basis": "estimated-from-actual-svg-lines"
+        },
+        "vertical_character_stacking": true,
+        "status": "failed",
+        "problems": [
+          "控制框 f7:6 的条件/分支行（row_index=2）文案 '[每个批次]' 被排成 6 行，单字符行 6/6，SVG 基线 y=[24.471, 44.743, 65.015, 85.287, 105.559, 125.831]，布局盒={'x': 8.0, 'y': 11.871, 'width': 14.0, 'height': 117.46, 'basis': 'estimated-from-actual-svg-lines'}：逐字纵排，不是可读的横排/语义多行"
+        ]
+      }
+    ],
+    "problems": [
+      "控制框 f7:6 的标题文案 'loop' 被排成 4 行，单字符行 4/4，SVG 基线 y=[24.471, 44.743, 65.015, 85.287]，布局盒={'x': 3.49, 'y': 11.871, 'width': 10.705, 'height': 76.916, 'basis': 'estimated-from-actual-svg-lines'}：逐字纵排，不是可读的横排/语义多行",
+      "控制框 f7:6 的条件/分支行（row_index=2）文案 '[每个批次]' 被排成 6 行，单字符行 6/6，SVG 基线 y=[24.471, 44.743, 65.015, 85.287, 105.559, 125.831]，布局盒={'x': 8.0, 'y': 11.871, 'width': 14.0, 'height': 117.46, 'basis': 'estimated-from-actual-svg-lines'}：逐字纵排，不是可读的横排/语义多行"
+    ]
+  },
+  "platform_style_normalization": {
+    "status": "observed",
+    "facts": [
+      "f7:6：combined_fragment.style 为空，table.meta.style 仍保留（border_color='#000000'、border_width='narrow'、border_style='solid'）；这是独立的顶层/表元样式归一化事实，不代表控制框标题可读或几何通过"
+    ],
+    "frames": [
+      {
+        "frame_id": "f7:6",
+        "top_level_style_state": "empty",
+        "table_meta_style_present": true,
+        "table_meta_border": {
+          "border_color": "#000000",
+          "border_width": "narrow",
+          "border_style": "solid"
+        },
+        "observed": true
+      }
+    ]
+  }
+}

@@ -125,9 +125,9 @@
       "id": "s001:2",
       "type": "activation",
       "x": 45,
-      "y": 152.168,
+      "y": 80,
       "width": 30,
-      "height": 988.1759999999998,
+      "height": 1060.3439999999998,
       "style": {
         "border_opacity": 100,
         "border_width": "narrow",
@@ -215,9 +215,9 @@
       "id": "s001:3",
       "type": "activation",
       "x": 45,
-      "y": 350.336,
+      "y": 278.168,
       "width": 30,
-      "height": 707.8399999999999,
+      "height": 780.0079999999999,
       "style": {
         "border_opacity": 100,
         "border_width": "narrow",
@@ -807,7 +807,7 @@
       "type": "connector",
       "x": 75,
       "y": 350.336,
-      "width": 220,
+      "width": 190,
       "height": 0,
       "style": {
         "border_opacity": 100,
@@ -827,7 +827,7 @@
         },
         "end": {
           "position": {
-            "x": 280,
+            "x": 265,
             "y": 350.336
           },
           "arrow_style": "triangle_arrow"
@@ -971,7 +971,7 @@
       "type": "connector",
       "x": 50,
       "y": 152.168,
-      "width": 220,
+      "width": 190,
       "height": 0,
       "style": {
         "border_opacity": 100,
@@ -991,7 +991,7 @@
         },
         "end": {
           "position": {
-            "x": 255,
+            "x": 240,
             "y": 152.168
           },
           "arrow_style": "triangle_arrow"

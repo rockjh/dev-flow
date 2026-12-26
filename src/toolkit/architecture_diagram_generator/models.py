@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from . import SCHEMA_VERSION, SKILL_VERSION
+
 
 class RunState(StrEnum):
     DISCOVERED = "discovered"
@@ -125,7 +127,7 @@ class TaskPackage:
     source_project: str = ""
     source_commit: str = ""
     handoff_root: str = ""
-    protocol_version: int = 2
+    protocol_version: int = SCHEMA_VERSION
     submission_contract: str = "architecture-diagram-generator.host-submission"
     stop_conditions: tuple[str, ...] = (
         "Unbound facts or evidence queries require a new run.",
@@ -270,7 +272,6 @@ class ArtifactDigest:
 
 @dataclass(frozen=True, slots=True)
 class WorkspaceGuard:
-    source_worktree_fingerprint: str
     assets: tuple[ArtifactDigest, ...]
     baseline_digest: str
 
@@ -295,6 +296,8 @@ class RunManifest:
     created_at: str
     delivery_type: str = "architecture-diagram"
     verification_runs: int = 0
+    # discover 冻结的完整源码提交 SHA；后续阶段只读该提交，不跟随当前 HEAD。
+    source_commit: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,7 +317,7 @@ class AcceptedBaseline:
     generated_assets: tuple[GeneratedAsset, ...]
     source_commit: str = ""
     skill: str = "architecture-diagram-generator"
-    skill_version: str = "1.1.0"
+    skill_version: str = SKILL_VERSION
     artifact_root: str = "docs/architecture-diagram"
 
 

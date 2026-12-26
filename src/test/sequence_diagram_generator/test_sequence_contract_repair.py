@@ -157,7 +157,9 @@ def test_publication_requires_explicit_method_and_alternate_choice():
                                                                       "native-board-cards-v1", delivery.NATIVE_CARDS)
     final = delivery.delivery_report(original_delivery_type=original, delivery_type=selected, delivered_delivery_type=selected,
                                      type_change_selection=choice, local_status={key: "passed" for key in ("structure", "render", "geometry")},
-                                     online_structure="passed", online_geometry="passed")
+                                     online_structure="passed", online_geometry="passed",
+                                     semantic_baseline_digest="a" * 64, semantic_preserved="passed",
+                                     frame_scope="passed", resource_wrap="passed", online_text_geometry="passed")
     assert final.independent_delivery_accepted and not final.original_goal_complete
 
 

@@ -89,9 +89,25 @@ def main():
         if name == "HostSubmission":
             properties["completed_child_agents"]["minimum"] = 0
             properties["permission_enforcement"]["enum"] = ["shared_workspace_instructions", "host_sandbox", "staging_patch", "worktree"]
+        # 新增专项证据允许历史回执缺省读取；旧字段仍保持原来的必填强度。
+        optional_history = {
+            "DeliveryReport": {"semantic_baseline_digest", "semantic_preserved", "frame_scope",
+                               "resource_wrap", "online_text_geometry", "converter_defects",
+                               "platform_normalizations"},
+            "NativeGeometryReport": {"control_text_geometry", "control_text_problems", "frame_scope",
+                                     "frame_scope_problems", "resource_wrap", "resource_wrap_problems",
+                                     "semantic_baseline_digest", "semantic_preserved", "semantic_problems",
+                                     "converter_defects", "platform_normalizations", "measurement_basis"},
+            "PublicationManifest": {"semantic_baseline_digest", "semantic_preserved", "frame_scope",
+                                    "resource_wrap", "converter_defects"},
+            "PublicationReceipt": {"semantic_baseline_digest", "semantic_preserved", "frame_scope",
+                                   "resource_wrap", "converter_defects"},
+            "AcceptedBaseline": {"semantic_baseline_digest"},
+        }.get(name, set())
+        required = [field for field in properties if field not in optional_history]
         contracts[scope(name)] = {"contract": scope(name), "schema_version": str(SCHEMA_VERSION),
             "document": {"type": "object", "properties": properties,
-                         "required": list(properties), "additionalProperties": False}}
+                         "required": required, "additionalProperties": False}}
     path = ROOT / "src" / "toolkit" / "core" / "sequence-contracts.json"
     path.write_text(json.dumps(contracts, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 

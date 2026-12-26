@@ -4,11 +4,11 @@ sequenceDiagram
     participant O as 订单服务
     participant D as 退款记录表
     activate U
-    U->>O: 提交退款申请
     activate O
+    U->>O: 提交退款申请
     loop 每笔待校验明细
-        O->>D: 读取退款明细
         activate D
+        O->>D: 读取退款明细
         alt 校验通过
             O->>D: 写入退款单
             D-->>O: 返回写入结果

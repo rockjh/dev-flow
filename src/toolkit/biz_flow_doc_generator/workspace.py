@@ -18,6 +18,7 @@ from . import layout
 from .documents import _is_chinese_module_filename
 from .evidence import ADAPTER_VERSION, digest
 from .host import SUBMISSION_FIELDS, validate_execution, validate_package, validate_interaction_reviews
+from .paths import is_alias
 from .validation import validate_entry_analysis
 from .interactions import interaction_status
 
@@ -26,6 +27,8 @@ FLOW_GATES = ("input_contract", "entry_reconciliation", "business_copy", "markdo
 GATES = frozenset(FLOW_GATES)
 LAYOUT_GATES = (*FLOW_GATES, "mermaid_layout")
 RUN_ID = re.compile(r"[0-9a-f]{32}\Z")
+DISCOVERY_DIR = "discovery"
+DISCOVERY_SCHEMA_VERSION = 1
 
 
 def fail(message, code="BIZ_FLOW_CONFLICT"):
@@ -63,6 +66,20 @@ def _document_name(name: str) -> bool:
     return name == OVERVIEW or _is_chinese_module_filename(name)
 
 
+def _scope_binding(project: Path, configuration: qa_workspace.Workspace, service: str) -> dict:
+    """按已提交映射解析服务对应的仓库绑定；不读取业务仓 HEAD。"""
+    project = qa_workspace.local_path(project)
+    service = qa_workspace.service_id(service)
+    if service not in configuration.repositories:
+        fail(f"已提交映射缺少服务：{service}")
+    selected = Path(configuration.repositories[service])
+    services = tuple(sorted(key for key, path in configuration.repositories.items() if Path(path) == selected))
+    source = Path(configuration.repositories[services[0]])
+    return {"project_root": str(project), "project_commit": configuration.commit,
+            "configuration_digest": configuration.digest, "repository": str(source),
+            "primary_service": services[0], "services": list(services)}
+
+
 @dataclass(frozen=True)
 class Scope:
     project: Path
@@ -88,9 +105,7 @@ class Scope:
         return qa_workspace.local_path(self.version.parent / (service or self.service))
 
     def binding(self) -> dict:
-        return {"project_root": str(self.project), "project_commit": self.configuration.commit,
-                "configuration_digest": self.configuration.digest,
-                "repository": str(self.source), "primary_service": self.primary, "services": list(self.services)}
+        return _scope_binding(self.project, self.configuration, self.service)
 
     @property
     def candidate(self) -> Path:
@@ -152,6 +167,7 @@ def resolve_scope(project: Path, service: str, *, target=None, frozen=None, conf
     project = qa_workspace.local_path(project)
     config = configuration or qa_workspace.load_workspace(project)
     service = qa_workspace.service_id(service)
+    binding = _scope_binding(project, config, service)
     if frozen:
         target = frozen["source_commit"]
         if not frozen.get("workspace"):
@@ -159,13 +175,69 @@ def resolve_scope(project: Path, service: str, *, target=None, frozen=None, conf
         commit = qa_workspace.source_commit(config, service, target)
     else:
         commit = qa_workspace.source_commit(config, service, target)
-    selected = Path(config.repositories[service])
-    services = tuple(sorted(key for key, path in config.repositories.items() if Path(path) == selected))
-    source = Path(config.repositories[services[0]])
+    services = tuple(binding["services"])
+    source = Path(binding["repository"])
     scope = Scope(project, config, service, source, services, commit)
     if frozen:
         verify_scope(scope, frozen)
     return scope
+
+
+def discovery_path(project: Path, service: str, configuration: qa_workspace.Workspace) -> Path:
+    """discover 冻结目标的共享状态记录路径；键含项目、服务与已提交映射绑定。"""
+    binding = _scope_binding(project, configuration, service)
+    key = digest({"kind": "biz-flow.discovery", "service": qa_workspace.service_id(service), **binding})[:32]
+    return qa_workspace.local_path(artifacts.state_root() / "biz-flow" / DISCOVERY_DIR / f"{key}.json")
+
+
+def record_discovery(scope: Scope) -> Path:
+    """记录本次 discover 固定的完整提交 SHA；后续阶段未传 --commit 时沿用。"""
+    path = discovery_path(scope.project, scope.service, scope.configuration)
+    return artifacts.write_json(path, {"schema_version": DISCOVERY_SCHEMA_VERSION, "service": scope.service,
+                                       "source_commit": scope.target, **scope.binding()})
+
+
+def read_discovery_target(project: Path, service: str, configuration: qa_workspace.Workspace) -> str | None:
+    """读取与当前项目、服务、映射绑定一致的 discover 目标；不匹配或记录损坏时忽略。"""
+    try:
+        project = qa_workspace.local_path(project)
+        service = qa_workspace.service_id(service)
+        path = discovery_path(project, service, configuration)
+        if is_alias(path) or not path.is_file():
+            return None
+        value = read_json(path)
+        binding = _scope_binding(project, configuration, service)
+    except (DevflowError, OSError, ValueError):
+        return None
+    if (value.get("schema_version") != DISCOVERY_SCHEMA_VERSION or value.get("service") != service
+            or any(value.get(key) != expected for key, expected in binding.items())):
+        return None
+    target = value.get("source_commit")
+    return target if isinstance(target, str) and qa_workspace.SHA.fullmatch(target) else None
+
+
+def clear_discoveries(scope: Scope) -> int:
+    """clean --all 时只删除属于该测试仓项目与服务的发现记录。"""
+    root = qa_workspace.local_path(artifacts.state_root() / "biz-flow" / DISCOVERY_DIR)
+    if not root.is_dir():
+        return 0
+    resolved_root = root.resolve()
+    removed = 0
+    for path in sorted(root.glob("*.json")):
+        try:
+            if is_alias(path) or path.resolve().parent != resolved_root:
+                continue
+            value = read_json(path)
+        except (DevflowError, OSError, ValueError):
+            continue
+        if value.get("project_root") == str(scope.project) and value.get("service") == scope.service:
+            path.unlink()
+            removed += 1
+    try:
+        root.rmdir()
+    except OSError:
+        pass
+    return removed
 
 
 def verify_scope(scope: Scope, manifest: dict):

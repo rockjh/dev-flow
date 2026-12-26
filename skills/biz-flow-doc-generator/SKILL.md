@@ -4,12 +4,24 @@ description: Inventory registered business entries, then collect source-backed s
 ---
 
 Use the installed `devflow` executable and route only through `devflow biz-flow`.
-For the QA workspace workflow use `--project <测试仓根> --service <服务ID>` after
-checking that the installed CLI supports the binding. Read the business repository
-as a committed snapshot via the QA repository mapping. The business repository is
-read-only. Service Markdown lives under `docs/biz-flow/<service_id>/` in the QA
-workspace. The sole workspace version file is
-`docs/biz-flow/biz-flow-doc-generator-version.json`. Use the paths returned by the CLI
+The document root depends on the mode:
+
+- In a business project (single-repository mode, no QA workspace mapping) pass only
+  `--project <业务项目根>` and omit `--service`. Markdown modules, the overview and
+  the sole version file `biz-flow-doc-generator-version.json` live directly under
+  `<业务项目根>/docs/biz-flow/` (for example
+  `D:\code\<业务项目>\docs\biz-flow\`). Do not add a service-name subdirectory
+  such as `docs/biz-flow/<service_id>/`. The business project is both the
+  read-only source and the document root; `--commit` and an omitted `--commit`
+  resolve against that project's own Git history.
+- For the QA workspace workflow use `--project <测试仓根> --service <服务ID>` after
+  checking that the installed CLI supports the binding. Read the business repository
+  as a committed snapshot via the QA repository mapping. The business repository is
+  read-only. Service Markdown lives under `docs/biz-flow/<service_id>/` in the QA
+  workspace, and the sole workspace version file is
+  `docs/biz-flow/biz-flow-doc-generator-version.json` with per-service entries.
+
+Use the paths returned by the CLI
 for preparation and review. Execution manifests live outside
 the project under `~/.local/state/devflow/artifacts/biz-flow/`. The `skill_version`
 is `6.11.0` (domain schema 12, host protocol 5.3, adapter 6.8.0). Preserve scope, locks,
@@ -78,7 +90,8 @@ Before acceptance or version changes read
 
 ## 第一步：完整业务入口目录
 
-Run `init` when needed, with `--project <测试仓根> --service <服务ID>`.
+Run `init` when needed, with `--project <测试仓根> --service <服务ID>` for a QA
+workspace or `--project <业务项目根>` only for a business project.
 Show a missing or changed QA repository mapping and wait for the committed version.
 Git commits and user-level npm changes require their own authorization.
 Read [verification.md](references/verification.md)
@@ -124,8 +137,11 @@ For large prepared runs, use the read-only `devflow biz-flow inspect` command wi
 `--offset`/`--limit` to query only the needed slice. Before collect,
 `inspect --validate-result <file>` reuses the collect validator and writes
 structured entry/run errors to shared state. Its summary reports `target_commit`,
-`head_commit` and drift; a changed target requires explicit `--commit` and a new
-prepare.
+`head_commit` and `head_drift`. `discover` fixes one full commit SHA as this run's
+frozen baseline; later stages read only that commit. New commits in the business
+repository during the run do not invalidate it or change its target; `head_drift`
+is diagnostic only. To include new commits, run a new `discover` (or pass an
+explicit `--commit <SHA>` to `discover`/`prepare`).
 
 `discover` puts business scope, the complete entry list, trigger/evidence and
 analysis status in the overview. Module Markdown skeletons contain only a title.
@@ -153,15 +169,27 @@ Deep behavior findings do not block inventory delivery or require user classific
 ## 第二步：业务分析与时序图
 
 Before analysis, run `devflow biz-flow review-changes --project <测试仓根> --service <服务ID>`
-with the selected `--commit` when applicable. Read its returned `review_items`,
-`file_impacts` and `module_impacts`; then reconcile every assigned item while analyzing
-the entry and submit `analysis.change_review` with exactly one disposition per item.
+(in a business project omit `--service`)
+with `--commit <SHA>` when targeting a commit other than the accepted baseline.
+By default it compares the accepted baseline to the current target. Read its returned `review_items`,
+`file_impacts` and `module_impacts` to establish the affected entries and document modules
+before reading behavior. Then reconcile every assigned item while analyzing the entry and
+submit `analysis.change_review` with exactly one disposition per item.
 Shared `undetermined_files` require the handling described in
-[analysis-policy.md](references/analysis-policy.md), not omission. A change review is not
-an impact status or analysis-result reuse. If its report is unavailable, do not advance
-the accepted baseline; the final CLI gate must reject that candidate.
+[analysis-policy.md](references/analysis-policy.md), not omission. After `prepare`, read
+`comparison.impact` before dispatching analysis: affected entries need fresh source
+analysis, and `undetermined` entries first receive the source-diff impact check required
+by analysis-policy.md. An entry may keep its accepted analysis only after that impact
+decision proves it unaffected and all controlled prerequisites hold. For that path, verify the accepted
+analysis against the current task bindings and submit a current-run result with a new
+receipt and current independent interaction review. The CLI currently returns
+`comparison.reuse=none` and still creates tasks for every selected entry; this means no
+automatic CLI reuse, not that all tasks are optional or that an old receipt may be copied.
+If the change report is unavailable, do not advance the accepted baseline; the final CLI
+gate must reject that candidate.
 
-After classification is authorized, run `prepare --project <测试仓根> --service <服务ID> --confirm`.
+After classification is authorized, run `prepare --project <测试仓根> --service <服务ID> --confirm`
+(in a business project omit `--service`).
 When actual behavior uses a dependency assembled into the same execution boundary,
 prove its exact selected version and source binding, and pass the explicit
 `--dependency-sources <state JSON>` input when freezing the run. Only fixed local Git
@@ -295,7 +323,12 @@ reader table. Prefer a short table: a typical entry needs a handful of rows, and
 entry with no business branch must omit the table entirely.
 
 Lifelines keep the real component identity plus one consistent Chinese label across
-entries. A biz-flow diagram contains:
+entries. Follow the shared boundary contract in
+[diagram-conventions](references/diagram-conventions.md): a lifeline is an
+interaction boundary, one boundary is one lifeline, and a resource inside it,
+an execution unit or a code-level construct is never a lifeline. This domain
+narrows the allowed boundary kinds to the following and adds stricter evidence
+and wording rules:
 
 - the calling actor;
 - every microservice that actually participates, including source-proved remote
@@ -307,34 +340,34 @@ entries. A biz-flow diagram contains:
 - Kafka or another message middleware when the source proves it.
 
 Controllers, domain services, repositories, mappers, SDK wrappers, workers, scheduled
-handlers, thread pools, executors and physical tables/views/collections are never
-lifelines. Multiple microservices, middleware and databases may coexist when each is
-source-proved. Every database read/write message must spell out the exact physical
-object name, its Chinese business description and the action, for example
-`查询 t_user（用户表）用户名是否存在` or `更新 t_order（订单表）履约状态`. Keep the
-object name and its Chinese description on one line when the width allows;
-otherwise put the object name alone and keep `（中文说明）动作` on the next
-line, without splitting the name or the parenthetical itself. Every
-Kafka/message-middleware message must name the concrete topic, for example
-`发送预约取消事件到 topic: appointment_cancelled`; a topic-less `发送消息` arrow is
-invalid. Empty or unresolved persistence facts are not proof that no persistence is
-reachable: check the otherwise opaque or internal step before omitting the database
-boundary. Omit it only when the reachable behavior actually performed by the entry is
-proved to perform no relevant persistence in the reviewed scope; lack of evidence or
-an analysis boundary is not such a conclusion. If behavior or its real storage object remains
-unproved, keep the entry unresolved rather than presenting an unverified complete
-flow. If analysis proves no persistence, do not invent a storage call merely to fill
-the diagram.
+handlers, thread pools, executors, physical tables/views/collections and other
+storage boundaries are never lifelines here. Multiple microservices, middleware and
+databases may coexist when each is source-proved. Every database read/write message
+must spell out the exact physical object name, its Chinese business description and
+the action, for example `查询 t_user（用户表）用户名是否存在` or
+`更新 t_order（订单表）履约状态`. Keep the object name and its Chinese description
+on one line when the width allows; otherwise put the object name alone and keep
+`（中文说明）动作` on the next line, without splitting the name or the parenthetical
+itself. Every Kafka/message-middleware message must name the concrete topic, for
+example `发送预约取消事件到 topic: appointment_cancelled`; a topic-less `发送消息`
+arrow is invalid. Empty or unresolved persistence facts are not proof that no
+persistence is reachable: check the otherwise opaque or internal step before omitting
+the database boundary. Omit it only when the reachable behavior actually performed by
+the entry is proved to perform no relevant persistence in the reviewed scope; lack
+of evidence or an analysis boundary is not such a conclusion. If behavior or its
+real storage object remains unproved, keep the entry unresolved rather than
+presenting an unverified complete flow. If analysis proves no persistence, do not
+invent a storage call merely to fill the diagram.
 
 Every declared lifeline — including the calling `actor` and every technical
-lifeline (`service`, `middleware`, `database`, `storage`, `external`) — must carry
-a balanced `activate`/`deactivate` span in each diagram; there is no actor
-exception. Both the sender and the receiver of every message must be on their own
-activation bar at that message. A synchronous request arrow to a technical
-lifeline must be covered by its activation (or use `+`/`-` shorthand), repeated
-and nested calls keep their own spans, database spans cover the actual read/write,
-and a participant stays active through its return. Do not leave an activation
-open at diagram end or leak one across an `alt`/`else` boundary.
+lifeline (`service`, `middleware`, `database`, `external`) — must carry a balanced
+`activate`/`deactivate` span in each diagram; there is no actor exception. Both the
+sender and the receiver of every message must be on their own activation bar at
+that message. A synchronous request arrow to a technical lifeline must be covered
+by its activation (or use `+`/`-` shorthand), repeated and nested calls keep their
+own spans, database spans cover the actual read/write, and a participant stays
+active through its return. Do not leave an activation open at diagram end or leak
+one across an `alt`/`else` boundary.
 
 `business_flow.sources` proofs carry `source_id` (`project` or a frozen dependency
 ID), a relative path within that source, line range, declaration identity and fragment
@@ -468,16 +501,25 @@ Missing internal times or reclaim tools stay unavailable/unsupported, not invent
 Run `check` and two consecutive successful `verify` calls on the same run and
 candidate before `accept`. Preserve Git commit, dirty state, source fingerprints
 and incremental entry reporting. Incremental work follows the layered
-filter in [analysis-policy.md](references/analysis-policy.md): an entry may
-reuse the last accepted analysis only when its registration facts, reachable
-source including its frozen dependency binding, adapter version and verifiable
-baseline evidence and interaction review are unchanged;
-otherwise it is re-analyzed, and `check`, both `verify` calls and `accept`
-always run on the final document regardless of reuse. Report reused and
-re-analyzed entry counts with their reasons. The CLI's `comparison.reuse`
-is authoritative: the 6.11.0 runtime does not implement cross-package reuse
-(`none` means every selected entry is re-analyzed); never claim reuse, or
-merge old results or receipts into a new package, when the CLI reports `none`.
+filter in [analysis-policy.md](references/analysis-policy.md): first use
+`review-changes` and, after prepare, `comparison.impact` to identify the affected
+scope, then read the actual diff for any unresolved entry and deep-analyze only
+the entries proven affected. An entry may reuse the last accepted analysis only
+after the impact decision required by analysis-policy.md proves it unaffected and
+its registration facts, reachable source including its frozen dependency
+binding, adapter version and verifiable baseline evidence and interaction review
+are all unchanged. Submit that analysis as the current task's
+result only after checking the current facts binding; the current run still
+needs a new receipt and an independent interaction review bound to the current
+run, task, result and sources. `check`, both `verify` calls and `accept`
+always run on the final document regardless of reuse, and every selected entry
+must be present in the current collect. Report reused and re-analyzed entry
+counts with their reasons. The CLI's `comparison.reuse` is authoritative for
+automatic reuse: 6.11.0 returns `none` and does not inject old analysis into the
+new task package. Never claim CLI automatic reuse, copy an old receipt, or
+merge old results into a new package; the controlled reuse above is a Skill
+workflow and any missing or unverifiable prerequisite requires full
+re-analysis.
 Stop on unsafe paths, stale fingerprints,
 ambiguous ownership, redaction failures and failed gates. A failed `verify`
 resets the consecutive pass count. Resolve the failure, then run `check` and
@@ -487,7 +529,8 @@ ran. Current-contract acceptance requires all six gates, including layout; five-
 records cannot establish current `up_to_date` or downstream acceptance. Return the
 complete business overview plus each service's phase, elapsed time when known,
 exit status, coverage, unresolved counts, stability and redacted authoritative
-manifest/report paths. Document acceptance writes to the local QA workspace.
+manifest/report paths. Document acceptance writes to the local QA workspace, or to
+the business project's `docs/biz-flow/` in single-repository mode.
 Production deployment and business execution require their own workflow and explicit authorization.
 Human-facing descriptions and reports are Chinese; IDs and Mermaid keywords stay
 machine-compatible.
@@ -514,10 +557,16 @@ After successful completion, delete process-only temporary artifacts and retain 
 
 ## Fixed targets, retries and gates
 
-For the QA workflow, omitting `--commit` resolves the business repository's current
-`HEAD` to a full SHA once at command start. Later stages use the frozen manifest target
-through `git archive`. Before accepting, re-read the QA bind and confirm the target
-commit object still exists. A business checkout change alone does not change the target.
+`discover` fixes one full commit SHA as the frozen baseline for the whole run: in a
+business project from the overview's `Git 版本：<sha>` line, in a QA workspace from a
+shared-state discovery record keyed by project, service and committed mapping. Later
+`prepare`, `check --stage entries`, `collect`, `check`, `verify` and `accept` reuse that
+commit without `--commit` and read it through `git archive` or the frozen manifest
+target; only an explicit `--commit <SHA>` selects another commit. A later business
+commit, checkout change or dirty worktree never fails an in-flight run or changes its
+target; `head_drift` is diagnostic only. `discover` without `--commit` still resolves
+the current `HEAD` and records it as the new baseline. Before accepting, re-read the QA
+bind and confirm the target commit object still exists.
 Incremental comparison uses the last accepted `source_commit` and the actual Git diff
 to the new target; it never filters the baseline by branch or requires ancestor relation.
 Ignore build/dependency/tool directories, committed gitignore rules and repository

@@ -81,6 +81,12 @@ class ArtifactCommitter:
                     raise DevflowError("GATE_FAILED", f"old generated asset changed: {asset.path}", ExitCode.GATE_FAILED)
                 files.append(CommitFile(asset.path, asset.digest, "", "", asset.scene))
         package = self.repository.read_artifact(context, manifest.run_id, "task-package.json", TaskPackage)
+        semantic_path = self.repository.artifact_path(context, manifest.run_id, "semantic-baseline.json")
+        frozen_semantic = (json.loads(semantic_path.read_text(encoding="utf-8"))
+                           if semantic_path.is_file() else {})
+        if not frozen_semantic.get("digest") or not self._semantic_still_matches(
+                context, manifest, bundle, frozen_semantic):
+            raise DevflowError("GATE_FAILED", "语义基线缺失或与冻结模型不一致，不能提交验收", ExitCode.GATE_FAILED)
         next_baseline = AcceptedBaseline(
             baseline.revision + 1,
             manifest.run_id,
@@ -90,8 +96,23 @@ class ArtifactCommitter:
             verification.verified_digest,
             tuple(GeneratedAsset(item.path, item.new_digest, item.scene) for item in files if item.new_digest),
             source_commit=package.source_commit,
+            semantic_baseline_digest=frozen_semantic["digest"],
         )
         return CommitPlan(manifest.run_id, str(context.project), digest(baseline), tuple(files), baseline, next_baseline)
+
+    def _semantic_still_matches(self, context, manifest, bundle, frozen_semantic):
+        """旧运行无冻结基线不得自动继承；当前文档必须仍等于冻结摘要和冻结比较。"""
+        from .semantic_baseline import build_semantic_baseline, semantic_baseline_problems
+        from .models import FlowModel, SemanticAnnotations
+
+        try:
+            model = self.repository.read_artifact(context, manifest.run_id, "flow-model.json", FlowModel)
+            annotations = self.repository.read_artifact(context, manifest.run_id, "annotations.json", SemanticAnnotations)
+            candidate = build_semantic_baseline(model, annotations, manifest.intent,
+                                                bundle.requirement_report)
+            return not semantic_baseline_problems(frozen_semantic, candidate)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            return False
 
     def _save_journal(self, context, journal):
         self.repository.write_artifact(context, journal.plan.run_id, "commit_journal.json", journal)
@@ -113,6 +134,14 @@ class ArtifactCommitter:
                  and plan.next_baseline.requirement_fingerprint == manifest.requirement_hash
                  and plan.next_baseline.scope_fingerprint == digest(manifest.selected_ids)
                  and len({item.path for item in plan.files}) == len(plan.files))
+        semantic_path = self.repository.run_path(context, manifest.run_id) / "semantic-baseline.json"
+        try:
+            frozen_semantic = json.loads(semantic_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            frozen_semantic = {}
+        valid = valid and bool(plan.next_baseline.semantic_baseline_digest) and (
+            frozen_semantic.get("digest") == plan.next_baseline.semantic_baseline_digest
+            and not self._semantic_still_matches(context, manifest, bundle, frozen_semantic))
         for item in plan.files:
             self._target(context, item.path)
             owner = parent.get(item.path)

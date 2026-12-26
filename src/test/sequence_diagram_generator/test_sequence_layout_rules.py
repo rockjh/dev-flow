@@ -10,6 +10,7 @@ import pytest
 from toolkit.sequence_diagram_generator import delivery
 from toolkit.sequence_diagram_generator.documents import SequenceRenderer
 from toolkit.sequence_diagram_generator.models import FlowStep, SequenceArm, SequenceBlock, SequenceStep
+from toolkit.sequence_diagram_generator.semantic_baseline import semantic_baseline_from_mermaid
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "skills/sequence-diagram-generator/scripts/widen-frames.mjs"
@@ -21,13 +22,17 @@ def sample(name):
             json.loads((FIXTURES / f"whiteboard-cli-sequence-{name}.json").read_text(encoding="utf-8")))
 
 
-def widen(tmp_path, raw, prefix="raw"):
-    source, output = tmp_path / f"{prefix}.json", tmp_path / f"{prefix}-widened.json"
-    source.write_text(json.dumps({"nodes": raw["nodes"]}, ensure_ascii=False), encoding="utf-8")
+def widen(tmp_path, raw, prefix="raw", source=None):
+    unit, output = tmp_path / f"{prefix}.json", tmp_path / f"{prefix}-widened.json"
+    if source is None:
+        source = sample("frames")[0]
+    source_path = tmp_path / f"{prefix}.mmd"
+    source_path.write_text(source, encoding="utf-8")
+    unit.write_text(json.dumps({"nodes": raw["nodes"]}, ensure_ascii=False), encoding="utf-8")
     node = shutil.which("node")
     if not node:
         pytest.skip("需要 Node.js 来运行随 Skill 安装的 JS 工具")
-    result = subprocess.run([node, str(SCRIPT), str(source), str(output)], capture_output=True, text=True, encoding="utf-8")
+    result = subprocess.run([node, str(SCRIPT), str(source_path), str(unit), str(output)], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
     return json.loads(output.read_text(encoding="utf-8"))["nodes"], json.loads(result.stdout)
 
@@ -37,7 +42,7 @@ def test_nested_frames_get_distinct_borders_and_pass_native_gate(tmp_path):
     frames = [node for node in raw["nodes"] if node["type"] == "combined_fragment"]
     assert len(frames) == 3
     assert delivery.native_frame_geometry_problems(raw["nodes"])
-    widened, summary = widen(tmp_path, raw)
+    widened, summary = widen(tmp_path, raw, source=source)
     assert delivery.native_frame_geometry_problems(widened) == []
     geometry = {node["id"]: (node["x"], node["width"], node["table"]["meta"]["col_sizes"][0]) for node in widened
                 if node["type"] == "combined_fragment"}
@@ -53,8 +58,11 @@ def test_nested_frames_get_distinct_borders_and_pass_native_gate(tmp_path):
     normalized, _ = delivery.normalize_activation_edges(arrows)
     styled, _ = delivery.normalize_sequence_styles(normalized)
     styled_raw = {"nodes": styled}
-    widened_styled, _ = widen(tmp_path, styled_raw, "styled")
-    report = delivery.native_sequence_report(source, widened_styled, unified_style=True)
+    widened_styled, _ = widen(tmp_path, styled_raw, "styled", source=source)
+    report = delivery.native_sequence_report(
+        source, widened_styled, unified_style=True,
+        message_resources=[None] * len(delivery.sequence_expectation(source)["messages"]),
+        semantic_baseline=semantic_baseline_from_mermaid(source))
     assert report.passed, [rule.detail for rule in report.rules if not rule.passed]
     assert {"native.frame_nesting", "native.business_language", "native.sequence_style"} <= {
         rule.rule_id for rule in report.rules if rule.passed}

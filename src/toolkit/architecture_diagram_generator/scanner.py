@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -24,22 +25,31 @@ MAX_FILES = 10000
 class ProjectScanner:
     """只清点已提交文本源码，不解码任何语言语法。"""
 
-    def snapshot(self, context: ProjectContext, *, committed=True) -> SourceSnapshot:
+    def snapshot(self, context: ProjectContext, *, committed=True, commit: str | None = None) -> SourceSnapshot:
         context = replace(context, project=context.project.resolve(), assets=context.assets.resolve())
         git = git_executable()
-        commit, dirty = "", True
+        source_commit, dirty = "", True
         if committed:
             if not shutil.which(git) or not (context.project / ".git").exists():
                 raise DevflowError("GATE_FAILED", "committed source snapshot requires Git; stop instead of reading the worktree", ExitCode.GATE_FAILED)
             arguments = [git, "--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-C", str(context.project)]
-            head = self._git([*arguments, "rev-parse", "HEAD"])
-            status = self._git([*arguments, "status", "--porcelain", "--untracked-files=all"])
-            if head is not None and head.returncode == 0:
-                commit = head.stdout.strip()
-            if not commit:
-                commit = self._head_from_files(context.project)
-            dirty = status is None or status.returncode != 0 or bool(status.stdout.strip())
-            if len(commit) not in {40, 64} or any(char not in "0123456789abcdefABCDEF" for char in commit):
+            if commit is not None:
+                # 冻结提交必须是完整十六进制 SHA，不接受分支名、缩写或表达式。
+                if not isinstance(commit, str) or re.fullmatch(r"[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?", commit) is None:
+                    raise DevflowError("GATE_FAILED", "frozen source commit must be a complete hexadecimal SHA; stop instead of reading the worktree", ExitCode.GATE_FAILED)
+                resolved = self._git([*arguments, "rev-parse", "--verify", f"{commit}^{{commit}}"])
+                if resolved is None or resolved.returncode != 0 or resolved.stdout.strip().lower() != commit.lower():
+                    raise DevflowError("GATE_FAILED", "frozen source commit is not resolvable as a commit; stop instead of reading the worktree", ExitCode.GATE_FAILED)
+                source_commit, dirty = commit.lower(), False
+            else:
+                head = self._git([*arguments, "rev-parse", "HEAD"])
+                status = self._git([*arguments, "status", "--porcelain", "--untracked-files=all"])
+                if head is not None and head.returncode == 0:
+                    source_commit = head.stdout.strip()
+                if not source_commit:
+                    source_commit = self._head_from_files(context.project)
+                dirty = status is None or status.returncode != 0 or bool(status.stdout.strip())
+            if len(source_commit) not in {40, 64} or any(char not in "0123456789abcdefABCDEF" for char in source_commit):
                 raise DevflowError("GATE_FAILED", "committed source identity is unavailable; stop instead of reading the worktree", ExitCode.GATE_FAILED)
             # 归档不是证据文件；使用独立解压目录，保留仓库中真实的同名文件。
             with tempfile.TemporaryDirectory(prefix="devflow-architecture-snapshot-") as temporary:
@@ -47,14 +57,15 @@ class ProjectScanner:
                 extracted = Path(temporary) / "source"
                 extracted.mkdir()
                 try:
-                    subprocess.run([*arguments, "archive", "--format=zip", "-o", str(archive), commit], check=True, timeout=120)
+                    # 只归档指定提交，绝不读取工作树或索引中的内容。
+                    subprocess.run([*arguments, "archive", "--format=zip", "-o", str(archive), source_commit], check=True, timeout=120)
                     with zipfile.ZipFile(archive) as zipped:
                         zipped.extractall(extracted)
                 except (OSError, subprocess.SubprocessError, zipfile.BadZipFile) as exc:
                     raise DevflowError("GATE_FAILED", "committed source snapshot is unreadable; stop instead of reading the worktree", ExitCode.GATE_FAILED) from exc
                 relative_assets = context.assets.relative_to(context.project)
                 snapshot = self.snapshot(replace(context, project=extracted, assets=extracted / relative_assets), committed=False)
-                return replace(snapshot, git_commit=commit, git_dirty=dirty)
+                return replace(snapshot, git_commit=source_commit, git_dirty=dirty)
         files, contents = [], []
         size = 0
         for parent, directories, names in os.walk(context.project, followlinks=False):
@@ -94,7 +105,7 @@ class ProjectScanner:
                 contents.append((relative, raw))
         files.sort(key=lambda item: item.path)
         contents.sort()
-        return SourceSnapshot(tuple(files), digest(tuple((item.path, item.digest) for item in files)), commit, dirty, tuple(contents))
+        return SourceSnapshot(tuple(files), digest(tuple((item.path, item.digest) for item in files)), source_commit, dirty, tuple(contents))
 
     @staticmethod
     def _head_from_files(project):

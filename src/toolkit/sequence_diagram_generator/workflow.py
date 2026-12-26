@@ -9,12 +9,13 @@ from .. import __version__
 from ..core.artifacts import ProjectDomainLock, require_version_file, write_version_file, version_file
 from ..core.errors import DevflowError, ExitCode
 from . import SCHEMA_VERSION, SKILL_VERSION
-from .delivery import SEQUENCE, STATUS_NOT_RUN, STATUS_PASSED, delivery_report
+from .delivery import SEQUENCE, STATUS_NOT_RUN, STATUS_PASSED, STATUS_UNKNOWN, delivery_report
 from .models import (AcceptedBaseline, CommitJournal, DocumentBundle, DomainCommandResult, FlowModel,
                      HostSubmission, RequirementSnapshot, RuleResult, RunManifest, RunState, SemanticAnnotations, SourceSnapshot,
                      TaskPackage, ValidationReport, VerificationRecord, PublicationManifest, ArtifactDigest, WorkspaceGuard)
 from .repository import bytes_digest, confined, digest, from_dict, now, to_dict
 from .validation import resolve_evidence
+from .semantic_baseline import build_semantic_baseline, semantic_status
 
 
 class SequenceWorkflow:
@@ -68,7 +69,8 @@ class SequenceWorkflow:
             shutil.rmtree(scratch, ignore_errors=True)
 
     def _recheck(self, context, manifest, *, check_assets=True):
-        snapshot = self.scanner.snapshot(context)
+        # 只复核 discover 冻结的提交；业务仓之后的提交不改变在途 run。
+        snapshot = self.scanner.snapshot(context, commit=manifest.source_commit)
         requirements = self._requirements(context, manifest)
         report = self.validator.validate_sources(manifest.source_fingerprint, snapshot.fingerprint,
                                                  manifest.requirement_hash, requirements)
@@ -81,8 +83,8 @@ class SequenceWorkflow:
             current = self._workspace_guard(context)
             if guard.baseline_digest != current.baseline_digest:
                 raise DevflowError("GATE_FAILED", "parent baseline advanced since prepare", ExitCode.GATE_FAILED)
-            if guard.source_worktree_fingerprint != current.source_worktree_fingerprint or check_assets and guard.assets != current.assets:
-                raise DevflowError("GATE_FAILED", "read-only workspace or protected business assets changed (user file or edited asset); preserve changes and start a new run", ExitCode.GATE_FAILED)
+            if check_assets and guard.assets != current.assets:
+                raise DevflowError("GATE_FAILED", "protected business assets changed (user file or edited asset); preserve changes and start a new run", ExitCode.GATE_FAILED)
         return snapshot, requirements
 
     def _workspace_guard(self, context):
@@ -94,7 +96,7 @@ class SequenceWorkflow:
                     raise DevflowError("GATE_FAILED", "protected asset alias is not permitted", ExitCode.GATE_FAILED)
                 if resolved.is_file():
                     assets.append(ArtifactDigest(path.relative_to(context.project).as_posix(), bytes_digest(resolved.read_bytes())))
-        return WorkspaceGuard(self.scanner.snapshot(context, committed=False).fingerprint, tuple(assets), digest(self.committer.baseline(context)))
+        return WorkspaceGuard(tuple(assets), digest(self.committer.baseline(context)))
 
     def init(self, request):
         context = request.project
@@ -128,7 +130,7 @@ class SequenceWorkflow:
                 __version__, SKILL_VERSION, SCHEMA_VERSION, snapshot.fingerprint, digest(requirements) if requirements else "",
                 digest(baseline), declared, (), (), now(), source_kind, digest(requirements) if requirements else "",
                 tuple(s.segment_id for s in requirements.segments) if requirements else (),
-                SEQUENCE)
+                SEQUENCE, source_commit=snapshot.git_commit)
             self.repository.create(context, manifest)
             manifest = self.repository.record(context, manifest, "source-snapshot.json", snapshot)
             if requirements:
@@ -173,7 +175,7 @@ class SequenceWorkflow:
                                execution_approval=request.execution_approval, expected_baseline_digest=digest(self.committer.baseline(context)), state=RunState.PREPARED)
             handoff_root = self.repository.artifact_path(context, request.run_id, "handoff")
             package = self.handoff.prepare(manifest, entries, requirements, source_fingerprint=snapshot.fingerprint,
-                                           source_commit=snapshot.git_commit, handoff_root=str(handoff_root))
+                                           source_commit=manifest.source_commit, handoff_root=str(handoff_root))
             for name, value in (("task-package.json", package), ("workspace-guard.json", self._workspace_guard(context))):
                 manifest = self.repository.record(context, manifest, name, value)
             self.repository.save(context, manifest)
@@ -224,11 +226,16 @@ class SequenceWorkflow:
                                           manifest.intent, annotations.excluded_segments, annotations.proposed_steps, annotations.proposed_controls,
                                           selected_segment_ids=manifest.selected_segment_ids)
             bundle = self.renderer.build(model, annotations, manifest.intent, report)
+            try:
+                semantic = build_semantic_baseline(model, annotations, manifest.intent, report)
+            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+                raise DevflowError("GATE_FAILED", f"冻结语义基线无法建立：{exc}", ExitCode.GATE_FAILED) from exc
             reports = (self.validator.validate_model(model), evidence, report.validation,
                        self.validator.validate_bundle(bundle, model, annotations, manifest.intent, self.renderer))
             validation = ValidationReport(tuple(r for report in reports for r in report.rules), tuple(g for report in reports for g in report.gaps))
             render = self.renderer.render(bundle, "mmdc", self.repository.run_path(context, request.run_id) / "tmp" / "render")
             for name, value in (("host-submission.json", submission), ("flow-model.json", model), ("host-execution-report.json", execution), ("annotations.json", annotations),
+                                ("semantic-baseline.json", semantic),
                                 ("document-bundle.json", bundle), ("validation.json", validation), ("render-report.json", render)):
                 manifest = self.repository.record(context, manifest, name, value)
             self.repository.save(context, manifest)
@@ -333,7 +340,11 @@ class SequenceWorkflow:
                 local_status={"structure": STATUS_PASSED, "render": verification.render.status,
                               "geometry": STATUS_NOT_RUN},
                 online_structure=STATUS_NOT_RUN, online_geometry=STATUS_NOT_RUN,
-                blockers=("真实线上证据尚未提供",))
+                blockers=("真实线上证据尚未提供",),
+                semantic_baseline_digest=baseline.semantic_baseline_digest,
+                semantic_preserved=STATUS_PASSED if baseline.semantic_baseline_digest else STATUS_UNKNOWN,
+                frame_scope=STATUS_NOT_RUN, resource_wrap=STATUS_NOT_RUN,
+                online_text_geometry=STATUS_NOT_RUN)
             result = self._result(context, manifest, revision=baseline.revision, assets=str(context.assets), verified_digest=baseline.verified_digest)
             result.data.update({"online_accepted": False, "original_goal_complete": False, "delivery_report": to_dict(report)})
             return result

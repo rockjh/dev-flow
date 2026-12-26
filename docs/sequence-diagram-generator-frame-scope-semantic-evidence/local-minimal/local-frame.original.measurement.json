@@ -1,0 +1,90 @@
+{
+  "png": [
+    1216,
+    2352
+  ],
+  "scale": 2.0,
+  "frames": [
+    {
+      "id": "f001:1",
+      "title": "opt",
+      "raw_box": {
+        "x": 230,
+        "y": 182.168,
+        "width": 320,
+        "title_row_height": 36
+      },
+      "scan_box_px": [
+        472.0,
+        368.336,
+        1088.0,
+        432.336
+      ],
+      "ink_bands": [
+        {
+          "y0_px": 401,
+          "y1_px": 427,
+          "x0_px": 578,
+          "x1_px": 621,
+          "dark_pixels": 389
+        }
+      ],
+      "band_count": 1,
+      "single_glyph_band_guess": false
+    },
+    {
+      "id": "f001:2",
+      "title": "alt",
+      "raw_box": {
+        "x": 10,
+        "y": 462.504,
+        "width": 320,
+        "title_row_height": 36
+      },
+      "scan_box_px": [
+        32.0,
+        929.008,
+        648.0,
+        993.008
+      ],
+      "ink_bands": [
+        {
+          "y0_px": 959,
+          "y1_px": 981,
+          "x0_px": 144,
+          "x1_px": 175,
+          "dark_pixels": 292
+        }
+      ],
+      "band_count": 1,
+      "single_glyph_band_guess": false
+    },
+    {
+      "id": "f001:3",
+      "title": "loop",
+      "raw_box": {
+        "x": 10,
+        "y": 817.84,
+        "width": 320,
+        "title_row_height": 36
+      },
+      "scan_box_px": [
+        32.0,
+        1639.68,
+        648.0,
+        1703.68
+      ],
+      "ink_bands": [
+        {
+          "y0_px": 1670,
+          "y1_px": 1699,
+          "x0_px": 132,
+          "x1_px": 188,
+          "dark_pixels": 489
+        }
+      ],
+      "band_count": 1,
+      "single_glyph_band_guess": false
+    }
+  ]
+}

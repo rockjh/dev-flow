@@ -34,6 +34,6 @@ The shared DSL builder is `dsl_document(model)` in `rendering.py`; it is source-
 
 ## Validation
 
-- Static: every node and edge cites evidence IDs that exist in the model; evidence anchors resolve in the committed snapshot; endpoints exist; no self-loops; unique relation labels; style tokens present.
+- Static: every node and edge cites evidence IDs that exist in the model; evidence anchors resolve in the frozen committed snapshot; endpoints exist; no self-loops; unique relation labels; style tokens present.
 - Local render: use the shared `scripts/verify-layout.mjs` through the CLI. `passed` requires zero non-allowed collisions, text overlaps, clipped text and small text. Missing renderer → `not_run`.
 - Online: re-export preview and raw nodes after writing, then compare type, labels, styles and geometry against the requested delivery type; stop on failure rather than switching diagram types.

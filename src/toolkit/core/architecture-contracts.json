@@ -1,7 +1,7 @@
 {
   "architecture-diagram-generator.project-context": {
     "contract": "architecture-diagram-generator.project-context",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -33,7 +33,7 @@
   },
   "architecture-diagram-generator.source-file": {
     "contract": "architecture-diagram-generator.source-file",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -57,7 +57,7 @@
   },
   "architecture-diagram-generator.source-snapshot": {
     "contract": "architecture-diagram-generator.source-snapshot",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -88,7 +88,7 @@
   },
   "architecture-diagram-generator.evidence": {
     "contract": "architecture-diagram-generator.evidence",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -116,7 +116,7 @@
   },
   "architecture-diagram-generator.coverage-gap": {
     "contract": "architecture-diagram-generator.coverage-gap",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -152,7 +152,7 @@
   },
   "architecture-diagram-generator.architecture-node": {
     "contract": "architecture-diagram-generator.architecture-node",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -199,7 +199,7 @@
   },
   "architecture-diagram-generator.architecture-edge": {
     "contract": "architecture-diagram-generator.architecture-edge",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -243,7 +243,7 @@
   },
   "architecture-diagram-generator.architecture-model": {
     "contract": "architecture-diagram-generator.architecture-model",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -298,7 +298,7 @@
   },
   "architecture-diagram-generator.architecture-models": {
     "contract": "architecture-diagram-generator.architecture-models",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -317,7 +317,7 @@
   },
   "architecture-diagram-generator.host-task": {
     "contract": "architecture-diagram-generator.host-task",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -344,7 +344,7 @@
   },
   "architecture-diagram-generator.task-package": {
     "contract": "architecture-diagram-generator.task-package",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -384,7 +384,7 @@
           "type": "string"
         },
         "protocol_version": {
-          "const": 2
+          "const": 3
         },
         "submission_contract": {
           "type": "string"
@@ -415,7 +415,7 @@
   },
   "architecture-diagram-generator.host-receipt": {
     "contract": "architecture-diagram-generator.host-receipt",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -519,7 +519,7 @@
   },
   "architecture-diagram-generator.host-task-result": {
     "contract": "architecture-diagram-generator.host-task-result",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -565,7 +565,7 @@
   },
   "architecture-diagram-generator.host-active-observation": {
     "contract": "architecture-diagram-generator.host-active-observation",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -614,7 +614,7 @@
   },
   "architecture-diagram-generator.host-submission": {
     "contract": "architecture-diagram-generator.host-submission",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -671,7 +671,7 @@
   },
   "architecture-diagram-generator.host-execution-report": {
     "contract": "architecture-diagram-generator.host-execution-report",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -735,7 +735,7 @@
   },
   "architecture-diagram-generator.rule-result": {
     "contract": "architecture-diagram-generator.rule-result",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -759,7 +759,7 @@
   },
   "architecture-diagram-generator.validation-report": {
     "contract": "architecture-diagram-generator.validation-report",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -785,7 +785,7 @@
   },
   "architecture-diagram-generator.diagram-position": {
     "contract": "architecture-diagram-generator.diagram-position",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -816,7 +816,7 @@
   },
   "architecture-diagram-generator.scene-document": {
     "contract": "architecture-diagram-generator.scene-document",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -851,7 +851,7 @@
   },
   "architecture-diagram-generator.document-bundle": {
     "contract": "architecture-diagram-generator.document-bundle",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -878,7 +878,7 @@
   },
   "architecture-diagram-generator.render-report": {
     "contract": "architecture-diagram-generator.render-report",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -930,7 +930,7 @@
   },
   "architecture-diagram-generator.verification-record": {
     "contract": "architecture-diagram-generator.verification-record",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -966,7 +966,7 @@
   },
   "architecture-diagram-generator.artifact-digest": {
     "contract": "architecture-diagram-generator.artifact-digest",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -986,13 +986,10 @@
   },
   "architecture-diagram-generator.workspace-guard": {
     "contract": "architecture-diagram-generator.workspace-guard",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
-        "source_worktree_fingerprint": {
-          "type": "string"
-        },
         "assets": {
           "type": "array",
           "items": {
@@ -1004,7 +1001,6 @@
         }
       },
       "required": [
-        "source_worktree_fingerprint",
         "assets",
         "baseline_digest"
       ],
@@ -1013,7 +1009,7 @@
   },
   "architecture-diagram-generator.run-manifest": {
     "contract": "architecture-diagram-generator.run-manifest",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1062,7 +1058,7 @@
           "type": "string"
         },
         "schema_version": {
-          "const": 2
+          "const": 3
         },
         "source_fingerprint": {
           "type": "string"
@@ -1096,6 +1092,9 @@
         },
         "verification_runs": {
           "type": "integer"
+        },
+        "source_commit": {
+          "type": "string"
         }
       },
       "required": [
@@ -1116,14 +1115,15 @@
         "operation_errors",
         "created_at",
         "delivery_type",
-        "verification_runs"
+        "verification_runs",
+        "source_commit"
       ],
       "additionalProperties": false
     }
   },
   "architecture-diagram-generator.generated-asset": {
     "contract": "architecture-diagram-generator.generated-asset",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1147,7 +1147,7 @@
   },
   "architecture-diagram-generator.accepted-baseline": {
     "contract": "architecture-diagram-generator.accepted-baseline",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1203,7 +1203,7 @@
   },
   "architecture-diagram-generator.commit-file": {
     "contract": "architecture-diagram-generator.commit-file",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1235,7 +1235,7 @@
   },
   "architecture-diagram-generator.commit-plan": {
     "contract": "architecture-diagram-generator.commit-plan",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1275,7 +1275,7 @@
   },
   "architecture-diagram-generator.commit-journal": {
     "contract": "architecture-diagram-generator.commit-journal",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {
@@ -1306,7 +1306,7 @@
   },
   "architecture-diagram-generator.domain-command-result": {
     "contract": "architecture-diagram-generator.domain-command-result",
-    "schema_version": "2",
+    "schema_version": "3",
     "document": {
       "type": "object",
       "properties": {

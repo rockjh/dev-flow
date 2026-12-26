@@ -148,4 +148,4 @@ collect 拒绝后，已绑定本 run/task/input 的有效失败 attempt 保存�
 
 各 Skill 共用宿主槽位。并发上限取 10、实际可用子代理槽位和就绪任务数的最小值，主 Agent 不计入。有任务完成且出现空槽时可立即启动独立就绪任务。用可核查的重叠记录报告实际并行，保留各 task/attempt 与失败记录。
 
-启动当前包任务前读取 prepare/resume 的 behavior_report 和冻结 facts。无 gap 仍须独立分析提交快照中的全部可达行为；`analysis_required` 入口按 gap_groups 逐组对账，`blocked` 入口先修正被拒绝的分析或按 disposition 判断是否需要 evidence_request。其他完整模块可另建 --module 运行推进。新包入口按 analysis-policy.md 的“分层过滤后的增量复用”逐一判定：满足前提的入口沿用上次已验收的分析结果，其余入口使用真实新结果及回执；旧包的已完成子代理身份不成为新包执行证明。check、两次 verify 和 accept 对最终文档完整执行。当前 6.11.0 运行时尚未实现跨包复用，`comparison.reuse` 为 `none` 时全部必需任务使用真实新结果及回执。原生能力及可用槽位仅以当前会话工具为准。
+启动当前包任务前读取 prepare/resume 的 behavior_report、冻结 facts 和 `comparison.impact`，并按 analysis-policy.md 的增量顺序先判定影响范围。无 gap 仍须独立分析提交快照中的全部可达行为；`analysis_required` 入口按 gap_groups 逐组对账，`blocked` 入口先修正被拒绝的分析或按 disposition 判断是否需要 evidence_request。其他完整模块可另建 --module 运行推进。影响判定确认受影响的入口使用新的真实分析结果及回执；仅按 analysis-policy.md 先读实际 diff 证明无影响且满足全部沿用前提的入口，才可在当前任务中核对绑定后沿用上次已验收分析，并且仍须提交本轮新结果、取得当前 run 的真实新回执和独立复核。旧包的已完成子代理身份、旧回执不能成为新包执行证明。check、两次 verify 和 accept 对最终文档完整执行。当前 6.11.0 的 CLI 不自动复用，`comparison.reuse` 为 `none`，但所有入口仍必须出现在当前 collect 中。原生能力及可用槽位仅以当前会话工具为准。

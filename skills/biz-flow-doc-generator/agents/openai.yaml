@@ -41,25 +41,34 @@ interface:
     requires the current contract, source-set binding and independently reviewed interaction
     evidence. Follow the local
     references/analysis-policy.md and references/version-management.md.
+    In a business project (no QA workspace mapping) use only --project <业务项目根> and omit --service: Markdown modules, the overview and the sole version file live directly in <业务项目根>/docs/biz-flow/ (for example D:\code\<业务项目>\docs\biz-flow/), never in a service-name subdirectory such as docs/biz-flow/<service_id>/. The business project is both the read-only source and the document root.
     For the QA workspace workflow verify installed support for --project <测试仓根> --service <服务ID>.
     Read repositories from the QA workspace's committed qa/conf/config.yaml; reject old mappings containing branch. Resolve the read-only business repository from the mapping and treat any local full commit SHA as a target regardless of checked-out branch or detached HEAD. The mapping digest covers repository fields only.
     Keep durable service documents in the QA workspace docs/biz-flow/<service_id>/ and use the reported review paths.
     For test-generation handoff keep one full-repository acceptance per repository target under references/version-management.md.
-    Pass the same full SHA to discover --commit, check --stage entries --commit and prepare --commit. Omitting --commit freezes the business repository HEAD once at command start. Return the
+    Pass the same full SHA to discover --commit, check --stage entries --commit and prepare --commit when selecting an explicit target. Omitting --commit on discover freezes the business repository HEAD as this run's baseline; later prepare and check --stage entries reuse that discovered commit, so new business commits during the run do not fail or retarget it. To include new commits, discover again (or pass --commit <SHA> to discover/prepare). head_drift is diagnostic only. Return the
     full-scope accepted manifest, matching verification report, version lock,
     mapping and Markdown paths and digests, or redacted blockers.
     Wait for a committed QA mapping and a classification confirmation for the selected
     service and target. A request to initialize or generate leaves classification
     pending. Use the user's explicit Git commit authorization if granted.
     Before analysis run review-changes with the same explicit project/service binding and
-    selected commit. Read its review_items and reconcile each assigned item exactly once in
-    analysis.change_review, including the evidence and undetermined-file handling required
-    by the local references/analysis-policy.md and references/verification.md. Never overwrite
-    the prepare report with the review-changes report, and never treat either as reuse.
+    --commit <SHA> only when targeting a commit other than the accepted baseline; by default it compares the accepted baseline to the current target. Read its review_items, file_impacts and module_impacts to establish
+    which entries and document modules the increment may affect; reconcile each assigned item
+    exactly once in analysis.change_review, including the evidence and undetermined-file
+    handling required by the local references/analysis-policy.md and references/verification.md.
+    Never overwrite the prepare report with the review-changes report. Then prepare and read
+    comparison.impact before dispatching behavior analysis: affected entries need fresh source
+    analysis; undetermined entries first receive the actual-diff impact decision required by
+    analysis-policy.md. An entry may keep its accepted analysis only after that decision proves
+    it unaffected and every controlled prerequisite in analysis-policy.md holds, and the current task verifies the
+    current bindings; it must still be submitted as this run's result with a new receipt and a
+    fresh independent interaction review. CLI comparison.reuse=none means no automatic CLI
+    reuse and every selected entry still needs a current-run result; never copy old receipts.
     A change review report unavailable for this run must not advance the accepted baseline;
     follow the final CLI rejection rather than collecting a candidate as accepted.
-    Then prepare and execute the frozen tasks with current-session native agents
-    under references/agent-orchestration.md.
+    Then execute the frozen tasks with current-session native agents under
+    references/agent-orchestration.md.
     Dispatch at most 10 independent child agents concurrently (the main Agent is not
     counted). Respect the shared host limit without nested spawning. Refill slots with ready tasks and report parallelism only from observed overlap.
     Collect evidence-bound analysis or typed evidence requests under
@@ -99,7 +108,7 @@ interface:
     Recheck a collected candidate's binding to resume it by run_id.
     Use discover --refresh for a requested same-commit revision when supported.
     Module-filtered acceptance does not advance the project baseline. Document
-    acceptance writes to the local QA workspace. Production deployment and business
+    acceptance writes to the local QA workspace, or to the business project's docs/biz-flow/ in single-repository mode. Production deployment and business
     execution require their own workflow and explicit authorization.
     Reject snapshot directory aliases and stop baseline advancement on cleanup failure.
     Return Chinese business summaries and redacted authoritative report paths, with
@@ -126,7 +135,11 @@ interface:
     Report each gate's executed/passed status and partial module acceptance accurately.
     In biz-flow diagrams use the caller, every microservice actually participating,
     source-backed external services, third-party middleware, the database boundary and
-    Kafka. Controllers, domain services, repositories, mappers, SDK wrappers, scheduled
+    Kafka. Follow references/diagram-conventions.md: a lifeline is an interaction
+    boundary, one boundary is one lifeline, and a resource, execution unit or
+    code-level construct inside it is never a lifeline; this domain admits only the
+    kinds listed here and does not allow storage or executor lifelines.
+    Controllers, domain services, repositories, mappers, SDK wrappers, scheduled
     handlers, thread pools, executors and physical tables are not lifelines. Derive the
     current microservice name from committed project evidence such as build metadata,
     module layout or application configuration; never assume a package or naming
@@ -152,9 +165,9 @@ interface:
     proved, include the independently proved database identity and every proved object
     message; missing or unknown persistence facts do not prove absence, so first check
     what the stated internal step really performs. Only an understood flow with no
-    persistence should omit the database boundary; if behavior or storage identity is
-    still unproved, keep the entry unresolved. When persistence is absent, do not invent
-    a storage call just to fill the diagram.
+    persistence should omit the database boundary; if behavior or its real persistence
+    object is still unproved, keep the entry unresolved. When persistence is absent, do
+    not invent a storage call just to fill the diagram.
     Write a summary naming the actual business behavior. Reject generic whole-phrase
     templates or numbered subflow titles. In the actual rendered single diagram,
     overview or child diagram, verify that each result-affecting branch has its
@@ -168,8 +181,8 @@ interface:
     in both directions. Technical rows stay in analysis.
     See references/appointment-capacity.md for source, evidence and diagram examples.
     A parent overview cannot repeat a child's
-    condition, action or result, and a table/controller/repository/mapper/worker/
-    executor cannot be a lifeline.
+    condition, action or result, and a table, controller, repository, mapper, worker or
+    executor is never a lifeline.
     Complex entries require a presentation reading layer; short entries stay as one
     complete diagram.
     A remote service called by another remote service keeps a separate lifeline.
@@ -194,15 +207,20 @@ interface:
     its exact frozen receiver, declaration signature, dependency version, configuration
     and controls. Zero gaps still require real analysis; use only implemented evidence
     semantics and reanalyze every required task in a replacement package whose facts
-    were rebuilt. Follow the layered incremental filter in references/analysis-policy.md:
-    an entry reuses the last accepted analysis only when its registration facts,
+    were rebuilt. Follow the incremental order in references/analysis-policy.md: first use
+    review-changes and, after prepare, comparison.impact to identify the affected scope,
+    then read the actual diff for unresolved entries and deep-analyze only what is proven
+    affected. An entry reuses the last accepted analysis only after the impact decision
+    required by analysis-policy.md proves it unaffected and its registration facts,
     reachable source including frozen dependencies, adapter version and verifiable
-    baseline evidence and independent interaction review are unchanged,
-    and check, both verify calls and accept always run on the final document.
-    Report reused and re-analyzed entry counts with reasons. The CLI comparison.reuse
-    is authoritative; the 6.11.0 runtime does not implement cross-package reuse, so a
-    value of none means every selected entry is re-analyzed and no old result or receipt
-    may be merged into the new package. Unknown
+    baseline evidence and independent interaction review are all unchanged; the current
+    task must verify the current facts binding and submit a current-run result, new receipt
+    and fresh independent interaction review. check, both verify calls and accept always
+    run on the final document. Report reused and re-analyzed entry counts with reasons.
+    The CLI comparison.reuse is authoritative for automatic reuse: 6.11.0 returns none
+    and does not inject old analysis into the new package. Never claim CLI automatic
+    reuse, copy an old receipt, or merge old results into a new package; any missing or
+    unverifiable prerequisite requires full re-analysis. Unknown
     executor scheduling/rejection policy remains critical.
     Preserve receiver evaluation, local constructor delegation and instance initialization
     order. Stop normal continuation after a proven throw while retaining catch and

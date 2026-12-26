@@ -5,6 +5,7 @@ from dataclasses import replace
 
 from ..core.agents import parse_timestamp, validate_active_observations
 from ..core.errors import DevflowError, ExitCode
+from . import SCHEMA_VERSION
 from .models import (ArchitectureModel, HostExecutionReport, HostTask, HostTaskResult, HostSubmission, TaskPackage)
 from .repository import digest, stable_id, to_dict
 from .validation import validate_model
@@ -151,7 +152,7 @@ class HostHandoff:
     def validate(self, package: TaskPackage, submission: HostSubmission) -> tuple[ArchitectureModel, ...]:
         if submission.run_id != package.run_id or submission.package_hash != digest(package):
             self._fail("host submission identity is invalid")
-        if package.protocol_version != 2 or package.scope_fingerprint != digest(package.tasks):
+        if package.protocol_version != SCHEMA_VERSION or package.scope_fingerprint != digest(package.tasks):
             self._fail("frozen task package is invalid")
         expected = {task.task_id for task in package.tasks}
         result_ids = [result.task_id for result in submission.results]

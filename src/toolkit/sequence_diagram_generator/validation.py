@@ -6,6 +6,7 @@ from .models import RuleResult, SequenceBlock, ValidationReport
 from .repository import digest
 from .control_flow import build_control_flow
 from .delivery import mermaid_language_problems
+from ..core.lifeline import lifeline_boundary_problems, message_resource_consistency_problems
 from ..core.sequence import text_layout_errors, validate_sequence
 
 ANCHOR = re.compile(r"line:(\d+)(?:-(\d+))?")
@@ -30,6 +31,85 @@ def resolve_evidence(model, snapshot):
 
 def _code_evidence(scope):
     return {item.evidence_id for item in scope.evidence if item.origin == "code" and item.evidence_id.strip()}
+
+
+# 返回类步骤不寻址资源；其余进入资源型边界的消息必须有资源记录。
+_NON_RESOURCE_STEP_KINDS = frozenset({"call_return", "return", "raise", "throw", "panic", "break", "continue"})
+
+
+def _scope_participants(scope):
+    """生命线身份来自步骤端点与根入口，不从显示标签猜角色。"""
+    names = {scope.scope.symbol.qualified_name}
+    for step in scope.steps:
+        names.update((step.sender, step.receiver))
+    return names
+
+
+def _step_resource_message(step, *, proposal=False):
+    """把步骤转为共享校验所需的带资源消息记录；返回类步骤不要求接收资源。"""
+    return {
+        "sender": step.sender, "receiver": step.receiver,
+        "sender_role": step.sender_role, "receiver_role": step.receiver_role,
+        "sender_resource": step.sender_resource, "receiver_resource": step.receiver_resource,
+        "resource_required": True if proposal else step.kind not in _NON_RESOURCE_STEP_KINDS,
+    }
+
+
+def _boundary_and_role_problems(steps, boundaries, allowed_for_boundary, allowed_for_step, extra_names=(), proposal=False):
+    """只检查边界声明、生命线覆盖与步骤角色；返回 (boundary, resource) 两组错误。"""
+    boundary_errors = list(lifeline_boundary_problems(boundaries))
+    declared = {item.alias: item for item in boundaries}
+    names = set(extra_names)
+    for step in steps:
+        names.update((step.sender, step.receiver))
+    for name in sorted(names):
+        if name not in declared:
+            boundary_errors.append(f"LIFELINE_BOUNDARY_DECLARATION_MISSING: {name}")
+    for alias in sorted(declared):
+        if alias not in names:
+            boundary_errors.append(f"LIFELINE_BOUNDARY_UNUSED: {alias}")
+    for boundary in boundaries:
+        if not set(boundary.evidence_ids) or not set(boundary.evidence_ids) <= allowed_for_boundary:
+            boundary_errors.append(f"LIFELINE_BOUNDARY_EVIDENCE_INVALID: {boundary.alias}")
+    resource_errors = []
+    for step in steps:
+        allowed = allowed_for_step(step)
+        for side in ("sender", "receiver"):
+            name, role = getattr(step, side), getattr(step, f"{side}_role")
+            if name in declared and declared[name].role != role:
+                boundary_errors.append(f"STEP_ROLE_DECLARATION_MISMATCH: {step.step_id}: {name}")
+            record = getattr(step, f"{side}_resource")
+            if record is not None and record.evidence_ids and not set(record.evidence_ids) <= allowed:
+                resource_errors.append(f"MESSAGE_RESOURCE_EVIDENCE_UNBOUND: {step.step_id}: {side}")
+    resource_errors.extend(message_resource_consistency_problems(
+        [_step_resource_message(step, proposal=proposal) for step in steps], boundaries))
+    return boundary_errors, resource_errors
+
+
+def scope_lifeline_report(scope):
+    """检查一个源码范围的边界声明、角色一致性和消息资源记录。"""
+    allowed = _code_evidence(scope)
+    return _boundary_and_role_problems(
+        scope.steps, scope.boundaries, allowed, lambda step: set(step.evidence_ids),
+        extra_names=(scope.scope.symbol.qualified_name,))
+
+
+def scope_lifeline_problems(scope):
+    boundary_errors, resource_errors = scope_lifeline_report(scope)
+    return boundary_errors + resource_errors
+
+
+def proposal_lifeline_report(annotations, evidence_ids):
+    """提案边界与提案步骤共用需求或来源区段证据，并须覆盖提案生命线。"""
+    allowed = set(evidence_ids)
+    return _boundary_and_role_problems(
+        annotations.proposed_steps, annotations.proposed_boundaries, allowed,
+        lambda step: set(step.source_ids) | set(step.requirement_ids), proposal=True)
+
+
+def proposal_lifeline_problems(annotations, evidence_ids):
+    boundary_errors, resource_errors = proposal_lifeline_report(annotations, evidence_ids)
+    return boundary_errors + resource_errors
 
 
 def _fact_evidence(scope):
@@ -68,6 +148,11 @@ class FlowValidator:
             controls = {item.control_id: item for item in scope.controls}
             contexts = {item.context_id for item in scope.contexts}
             rules.append(RuleResult("model.unique_ids", len(steps) == len(scope.steps) and len(evidence) == len(scope.evidence) and len(controls) == len(scope.controls) and len(contexts) == len(scope.contexts), scope.scope.entry_id))
+            boundary_problems, resource_problems = scope_lifeline_report(scope)
+            rules.append(RuleResult("model.lifeline_boundary", not boundary_problems,
+                                    "；".join(boundary_problems) or "生命线均为有证据的交互边界，声明覆盖全部端点"))
+            rules.append(RuleResult("model.message_resource", not resource_problems,
+                                    "；".join(resource_problems) or "资源型边界的消息均带具体资源、描述、动作与证据"))
             code_evidence = _code_evidence(scope)
             for target, references in _fact_evidence(scope):
                 missing = sorted(references - code_evidence)
@@ -154,11 +239,44 @@ class FlowValidator:
     def validate_bundle(self, bundle, model, annotations, intent, renderer):
         rebuilt = renderer.build(model, annotations, intent, bundle.requirement_report)
         rules = [RuleResult("document.tree_and_order", digest(bundle) == digest(rebuilt), "tree, Mermaid, matrix and coverage reproduce from frozen facts")]
+        semantic_problems = []
+        try:
+            from .semantic_baseline import build_semantic_baseline, semantic_problems_for_mermaid
+
+            baseline = build_semantic_baseline(model, annotations, intent, bundle.requirement_report)
+            if len(baseline["scenes"]) != len(bundle.scenes):
+                semantic_problems.append("语义基线场景数与文档不一致")
+            for scene, frozen in zip(bundle.scenes, baseline["scenes"]):
+                if (scene.filename, scene.scope_id, scene.view) != (
+                        frozen["filename"], frozen["scope_id"], frozen["view"]):
+                    semantic_problems.append(f"语义基线场景绑定不一致：{scene.filename}")
+                    continue
+                semantic_problems.extend(
+                    f"{scene.filename}: {problem}"
+                    for problem in semantic_problems_for_mermaid(scene.mermaid, frozen))
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            semantic_problems.append(f"语义基线无法建立或比较：{exc}")
+        rules.append(RuleResult("document.semantic_baseline", not semantic_problems,
+                                "；".join(semantic_problems) or
+                                f"有序业务语义、步骤/分支身份、参与者、资源及激活覆盖与冻结模型一致（{baseline['digest']}）"))
+        allowed_proposal = set()
+        for requirement in bundle.requirement_report.requirements:
+            allowed_proposal.add(requirement.requirement_id)
+            allowed_proposal.update(requirement.segment_ids)
+        proposal_boundary, proposal_resource = proposal_lifeline_report(annotations, allowed_proposal)
+        boundary_problems, resource_problems = list(proposal_boundary), list(proposal_resource)
         for scope in model.scopes:
             scenes = [s for s in bundle.scenes if s.view == "implementation" and s.scope_id == scope.scope.entry_id]
             expected = {s.step_id for s in scope.steps} | {c.control_id for c in scope.controls} | {e for c in scope.controls for e in c.exit_ids} | {o.operation_id for o in scope.external}
             actual = {p.target_id for s in scenes for p in s.positions}
             rules.append(RuleResult("document.actual_positions", expected <= actual and bool(scenes), scope.scope.entry_id))
+            scope_boundary, scope_resource = scope_lifeline_report(scope)
+            boundary_problems.extend(scope_boundary)
+            resource_problems.extend(scope_resource)
+        rules.append(RuleResult("document.lifeline_boundary", not boundary_problems,
+                                "；".join(boundary_problems) or "结构化边界声明覆盖所有生命线且均为允许的边界类别"))
+        rules.append(RuleResult("document.message_resource", not resource_problems,
+                                "；".join(resource_problems) or "资源型边界的消息均带具体资源、描述、动作与证据"))
         for scene in bundle.scenes:
             stack = []
             lines = scene.mermaid.splitlines()

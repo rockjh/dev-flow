@@ -1,0 +1,669 @@
+{
+  "variants": {
+    "a_raw": {
+      "file": "local-frame.raw.json",
+      "frames": [
+        {
+          "id": "f001:1",
+          "x": 230,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            224.336
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "opt",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[仅服务方处理]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        },
+        {
+          "id": "f001:2",
+          "x": 10,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            147.168,
+            152.168
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "alt",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[条件满足]",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 3,
+              "col_index": 1,
+              "text": "[条件不满足]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        },
+        {
+          "id": "f001:3",
+          "x": 10,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            224.3359999999999
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "loop",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[每个批次]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    "b_raw": {
+      "file": "local-widened.raw.json",
+      "frames": [
+        {
+          "id": "f001:1",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            224.336
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "opt",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[仅服务方处理]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        },
+        {
+          "id": "f001:2",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            147.168,
+            152.168
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "alt",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[条件满足]",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 3,
+              "col_index": 1,
+              "text": "[条件不满足]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        },
+        {
+          "id": "f001:3",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            224.3359999999999
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#bbbfc4",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "loop",
+              "font_size": 14,
+              "font_weight": "bold"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[每个批次]",
+              "font_size": 14,
+              "font_weight": "bold"
+            }
+          ]
+        }
+      ]
+    },
+    "c_normalized_raw": {
+      "file": "local-normalized.raw.json",
+      "frames": [
+        {
+          "id": "f001:1",
+          "x": 230,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            224.336
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "opt",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[仅服务方处理]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        },
+        {
+          "id": "f001:2",
+          "x": 10,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            147.168,
+            152.168
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "alt",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[条件满足]",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 3,
+              "col_index": 1,
+              "text": "[条件不满足]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        },
+        {
+          "id": "f001:3",
+          "x": 10,
+          "node_width": 320,
+          "node_height": 0,
+          "col_sizes": [
+            320
+          ],
+          "row_sizes": [
+            36,
+            224.3359999999999
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "loop",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[每个批次]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        }
+      ]
+    },
+    "c_raw": {
+      "file": "local-normalized-widened.raw.json",
+      "frames": [
+        {
+          "id": "f001:1",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            224.336
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "opt",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[仅服务方处理]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        },
+        {
+          "id": "f001:2",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            147.168,
+            152.168
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "alt",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[条件满足]",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 3,
+              "col_index": 1,
+              "text": "[条件不满足]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        },
+        {
+          "id": "f001:3",
+          "x": 0,
+          "node_width": 584,
+          "node_height": 0,
+          "col_sizes": [
+            584
+          ],
+          "row_sizes": [
+            56,
+            224.3359999999999
+          ],
+          "top_style": {
+            "border_opacity": 100,
+            "border_width": "narrow",
+            "border_color": "#000000",
+            "border_color_type": 0,
+            "theme_border_color_code": -1,
+            "border_style": "solid",
+            "fill_opacity": 100,
+            "fill_color": "#eff0f1",
+            "fill_color_type": 0,
+            "theme_fill_color_code": -1
+          },
+          "meta_style": {
+            "fill_opacity": 100,
+            "border_opacity": 100,
+            "border_style": "solid",
+            "border_width": "narrow",
+            "fill_color_type": 0,
+            "border_color_type": 0,
+            "border_color": "#000000"
+          },
+          "cells": [
+            {
+              "row_index": 1,
+              "col_index": 1,
+              "text": "loop",
+              "font_size": 14,
+              "font_weight": "regular"
+            },
+            {
+              "row_index": 2,
+              "col_index": 1,
+              "text": "[每个批次]",
+              "font_size": 14,
+              "font_weight": "regular"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "exports": {
+    "a_image": {
+      "status": "produced",
+      "file": "local-frame.original.png",
+      "note": "public whiteboard-cli -i local-frame.mmd -o ...; actual local PNG"
+    },
+    "b_image": {
+      "status": "not_run",
+      "note": "widen-frames.mjs only consumes/writes openapi raw; public CLI help only accepts DSL input types dsl/mermaid/svg, not openapi raw. Passing local-widened.raw.json to public CLI is rejected with code=4 (see local-widened.stdout.txt)."
+    },
+    "c_image": {
+      "status": "not_run",
+      "note": "same public-input limitation as (b); normalized raw and normalized+widened raw exist. public CLI on normalized raw rejected code=4 (local-normalized.stdout.txt)."
+    },
+    "a_b_c_semantic_svg": {
+      "status": "not_run",
+      "note": "whiteboard-cli 0.2.13 public help has only image/openapi target and no public semantic SVG export. This task did not patch or instrument the installed package."
+    }
+  }
+}

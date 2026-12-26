@@ -154,3 +154,12 @@ python scripts/release.py
 - `native_sequence_report(..., unified_style=True)` 仍检查 `native.sequence_style`：消息文字必须 14px regular 深色、居中压在自身连线上（`caption_position_type=0`、`caption_position=0.5`），不能浮在线上方；只允许消息文字压自身连线，其它交叉仍阻断。流程顺序改为箭头修复 → 激活条归一化 → 样式统一 → 扩框（含嵌套）→ 完整原生报告（含 `native.sequence_style`、`native.business_language`、`native.frame_nesting`）→ 授权写入 → 回读验收。
 - 同步 `SKILL.md`、默认提示词、`references/online-whiteboard.md`、`references/diagram-conventions.md`、`references/verification.md`、`references/source-analysis.md`，并用同步脚本更新 biz-flow/python-api 的派生公共规范。Skill 版本升级 **5.8.0**，领域 schema 保持 6。
 - 回归：新增 `src/test/sequence_diagram_generator/test_sequence_layout_rules.py` 覆盖真实嵌套夹具、原生/文档业务文案门禁、渲染器业务标签和样式/嵌套门禁。本次未重写用户线上画板。
+
+## 2026-12-26 控制框局部范围与业务语义保留（工具 9.24.0 / Skill 6.2.0 / schema 10）
+
+- 按[控制框范围与业务语义保留方案](sequence-diagram-generator-frame-scope-and-semantic-preservation-plan.md)实施。该方案中“由全部顶层生命线扩框、与原框取并集、只扩不缩、仅按 y 推断父子”的旧扩框描述和“可任意缩短或改写资源文案”的旧说法，由本次的局部范围与语义保持契约取代；下文旧日记保留历史记录含义。
+- `widen-frames.mjs` 的三参数 CLI 为 `<source.mmd> <raw.json> <new-output.json>`；源控制树区分真实嵌套与 alt 兄弟分支，框内直属消息 endpoints 去重决定本地业务参与方，父框为自身范围与直接子框范围并集且每侧至少外扩 16px，允许收窄原宽，叶框每侧保留 24px 且首层左界非负；仍只更改框 x/width、单列宽度与标题行最小 56px，输出新文件并拒绝覆盖/重复扩框/空框/结构不一致。`frame_scope.py` 的 `native_frame_scope_problems` 从源控制树与原生 raw 独立复核，不信任 JS 审计摘要；最终原生报告输出 `native.frame_scope`。
+- `resource_layout.py` 校验真实 caption 换行中资源名、描述、动作与完整 HTTP 契约，`native.resource_wrap` 缺结构化资源输入即失败；普通 caption_wrap、message_resource 与 message_sequence 不复用为资源折行证明。`core.sequence.wrap_label` 对 URL 只在完整 segment/query 参数边界折行，超宽不可折时留给宽度门禁阻断，不再任意拆词。
+- `semantic_baseline.py` 从冻结模型的有序步骤 ID、控制/分支 ID、参与者首次访问顺序、资源记录和激活覆盖生成可持久化基线，比较候选 Mermaid 的缺失/新增/重排或改动；`document.semantic_baseline` 与 `native.semantic_baseline` 独立于当前 Mermaid–raw 自洽检查。参与者顺序不再按名称排序兜底，缺少位置依据时 `PARTICIPANT_ORDER_UNRESOLVED`。`collect` 保存 `semantic-baseline.json`，`accept` 把摘要绑定到版本锁；缺基线不继承通过。`DeliveryReport`、原生/发布回执与版本锁新增独立的语义、范围、资源、文字几何与转换器缺陷/平台归一化字段；旧缺项为 `not_recorded`，旧通过位不能覆盖缺失的新证据。
+- `svg_geometry.control_text_geometry` 用真实 SVG 的文字行/基线识别逐字纵排，未绑定/不可验证不能算通过。既有保存的平台导出只读证据（`docs/sequence-diagram-generator-frame-scope-semantic-evidence/existing-saved-readback/`）确认控制框 `loop` 标题与条件逐字纵排；本地 whiteboard-cli 公开 CLI 的原始 PNG 标题为横向。三组同源最终 SVG 对照尚缺，根因与最终修复效果记为 unknown；未手改原生节点、外部工具二进制或旧线上画板。
+- 本轮验证边界：保留 Node、mmdc、whiteboard-cli 的离线定向/接口回归，以及真实 Mermaid 渲染集成组；未获得新的真实飞书线上回读，不改历史画板，不声称 online_acceptance 或语义以外的可读性已修复。只读取归档证据并保留最小复现材料，不提交、不 push。

@@ -239,7 +239,8 @@ def _write_positive(qa, service, case_id, detail):
     case = {"id": case_id, "endpoint_id": "items", "title": "查询对象数量正确", "scenario": "success",
             "compiled_request": {"params": {"page": 1}},
             "compiled_assertions": [{"status": 200}, {"path": "$.total", "equals": 1}]}
-    endpoint = {"id": "items", **detail["endpoints"]["items"]}
+    # 索引只保存协议摘要；渲染器接收完整端点，需带上冻结 OpenAPI 的响应状态声明。
+    endpoint = {"id": "items", "responses": {"200": {}}, **detail["endpoints"]["items"]}
     rendered = business_render.render_package(service, "items", detail, [endpoint], [case])
     for name, payload in rendered.items():
         path = qa / name

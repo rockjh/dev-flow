@@ -19,9 +19,11 @@ blocks. Preserve the domain's rendering configuration and label wrapping. Every
 declared participant must have at least one activation block, including every
 `actor`: users, business callers, operator staff, test initiators and test
 scripts. An `actor` declaration describes the role; it is never an exemption
-from activation. Services, middleware, databases, storage, external technical
-dependencies and executors keep `participant` declarations and use activation
-for their evidenced processing spans. Every message must have both its sender
+from activation. Services, middleware, databases, storage boundaries where the domain admits
+them, and external technical dependencies keep `participant` declarations and
+use activation for their evidenced processing spans. Execution units such as
+executors, thread pools and handlers are not lifelines; they stay inside the
+service boundary that owns them. Every message must have both its sender
 and its receiver on their own activation bars at that message, including
 notifications and asynchronous receivers. No participant is permanently active
 merely to satisfy this rule: open its bar for the evidenced window and close it
@@ -35,7 +37,11 @@ first-access order. Read the displayed messages from top to bottom, including
 control arms and loops, and add each participant when it first appears as a
 sender or receiver. Return messages and declaration order never reorder an
 already placed lifeline. This order governs both Mermaid declarations and
-native-board lanes; never sort lifelines alphabetically by name or alias.
+native-board lanes through the same shared helper; never sort lifelines
+alphabetically by name or alias. A declared participant that no message
+references still needs an explicit evidence-backed first-access/position basis;
+when the order cannot be derived from the frozen model, stop instead of
+guessing a position.
 
 In the `whiteboard-cli` native layer, first preserve the converter's original
 output, then apply the shared normalizer
@@ -64,58 +70,89 @@ normalization is a separate, deterministic native step.
 
 Bind participant identity and role to source, design or requirement evidence;
 never classify from a display name or invent a component to satisfy the gate.
-Structured roles are `actor`, `caller`, `service`, `middleware`, `database`,
-`storage`, `external` (technical dependency) and `executor`. Conflicting roles for
-one identity fail. Source steps freeze sender_role/receiver_role; proposal steps
+Structured roles name boundary categories: `actor`, `caller`, `service`,
+`middleware`, `database`, `storage` (only where the domain admits a storage
+boundary), and `external`. `executor` is not a lifeline role: execution units
+belong to the service boundary that owns them. Conflicting roles for one
+identity fail. Source steps freeze sender_role/receiver_role; proposal steps
 supply those roles with the same requirement/source evidence as the step.
 
 ### Lifeline selection and granularity
 
-A lifeline is an interaction-level entity, not a class, method or whole cluster.
-Select a technical participant only when all of the following hold:
+A lifeline is an interaction boundary: an independently evidenced participant
+that sends or receives messages and owns an execution or state span. Draw the
+boundary, not the resources inside it.
 
-- **Addressable**: a stable identifier resolves to source, design or requirement
-  evidence, such as a table name, topic, cache key, service name, pool name or
-  job handler.
-- **Interactive**: it sends or receives at least one evidenced message, or
-  executes one evidenced operation. Background infrastructure is not a lifeline.
-- **Bearing execution or state**: an activation is meaningful because the span
-  holds execution time or data state.
-- **Same abstraction level**: draw the layer where the interaction actually
-  happens. Never place a database instance beside its tables, an MQ cluster
-  beside its topic, or a JVM beside its thread pool.
+Allowed lifeline categories are the initiating actor or caller; a deployable
+service at its application boundary, identified from committed build,
+deployment, module or configuration evidence; an external system or service
+boundary; a middleware boundary; a database boundary; and, only when the domain
+admits it, a storage boundary. One boundary is one lifeline.
 
-Name a lifeline with its business label plus the technical identifier when the
-domain needs both forms. Resource-level candidates by role:
+Never draw a resource inside a boundary as a lifeline. This includes tables,
+views, materialized views, collections, indexes, shards, partitions and other
+objects inside a store; topics, queues, consumer groups, partitions, cache keys,
+locks, counters and other resources inside a middleware boundary; buckets,
+prefixes, objects and files inside a storage boundary; thread pools, executors,
+task chains, jobs, handlers, batch steps and other execution units inside a
+service; and classes, interfaces, methods, functions, modules, DTOs, entities,
+repositories, mappers, controllers, handlers, SDK wrappers or other code-level
+constructs. Do not create a lifeline for every resource of one boundary, and
+never draw a boundary and its resource as two lifelines. Multiple lifelines of
+the same category are allowed only when each is a separately evidenced
+boundary. If the evidence does not establish a boundary, do not invent one:
+record the unresolved fact and stop the affected delivery. Background
+infrastructure that neither sends nor receives an evidenced message is not a
+lifeline.
 
-| Role | Resource-level lifeline examples |
-| --- | --- |
-| `service` | business service, gateway/BFF, MQ consumer service, scheduled-job entry service, workflow or rule engine, ID/segment service, inference service |
-| `middleware` | MQ topic/queue/partition, consumer group, dead-letter or delay queue, Redis cache key, distributed lock, rate-limit counter, config dataId, registry entry, ZooKeeper/Etcd node, Seata transaction coordinator, search index, CDC/binlog stream, WebSocket/SSE push channel, xxl-job scheduler |
-| `database` | table, view/materialized view, shard/physical table, time-series/OLAP table, idempotency/deduplication table, sequence/segment table |
-| `storage` | object-storage bucket or prefix (OSS/S3/MinIO), NAS share, FTP/SFTP directory |
-| `external` | third-party HTTP API, SSO/OAuth center, SMS/mail/voice gateway, vendor push channel, carrier capability (USSD/IVR/billing/Northbound platform), CDN |
-| `executor` | thread pool, asynchronous task chain, Quartz/Spring Scheduler job, xxl-job handler, batch job/step, data-sync job (DataX/Flink), compensation/retry task |
+Structured roles name boundary categories: `service`, `middleware`, `database`,
+`storage`, `external`, `actor` and `caller`. `executor` is not a lifeline role;
+keep execution inside the service that owns it. A consuming domain may narrow
+the allowed categories and add evidence or wording rules; it may not allow a
+resource-level lifeline.
 
-Do not create a lifeline for objects without an independent interaction
-boundary: constants, enums, DTOs, utilities, AOP aspects, interceptors, ORM
-executors, logging/metrics/tracing hooks, load balancers, DNS or connection
-pools. Express local transactions and database locks as a note or frame. A
-middleware product and one of its resources are not two lifelines; a topic, its
-consumer group and the consuming service usually describe the same arrival, so
-keep the layer where the message actually arrives. When in doubt, omit the
-infrastructure lifeline and keep the evidenced interaction.
+### Resource identity on messages
 
-Each consuming domain may impose a narrower participant set or a stricter
-representation rule. Those rules belong to that domain's own reference and
-runtime gate; this shared contract does not promote a class, table, thread or
-helper into a lifeline and does not choose a business identity for the agent.
+When a message interacts with a technical boundary, its caption must identify
+the concrete resource at that boundary's own resource level, a human-readable
+description of that resource, and the action. Use the level the boundary
+exposes: for a database, the exact physical object; for middleware, the concrete
+topic, queue, key, lock or other addressed resource; for storage, the concrete
+bucket, prefix, object or file; for an external contract, the complete endpoint
+or equivalent contract identity where applicable. The resource name and its
+description belong with the action on that message itself; a note, control
+frame, legend, matrix row, another message or the lifeline label does not
+substitute. Keep the name and its description together and wrap only at
+semantic boundaries. One message carries one semantic. Do not invent a resource
+name; when the concrete resource is not proved, record the gap and stop instead
+of using a generic word for the boundary. Names and descriptions follow the
+language of the document or the user; this contract requires no particular
+natural language, punctuation or wording pattern. Use the same resource identity
+consistently wherever it appears. Structured `message_resources` records
+(`resource_id`, `description`, `action`) are the acceptance input, not a guess
+made from native labels. Keep a complete short resource name, URL, topic or
+table name on one line. Only when one resource identifier alone exceeds the
+line budget may it wrap after an existing `_`, `.`, `/`, `:` or `-` separator,
+with that separator kept at the end of the previous line. Concatenating the
+trimmed wrapped lines in order must equal `resource_id` exactly; a break inside
+a word is `RESOURCE_ID_SPLIT` even when whitespace-free joining reconstructs
+the text. Description and action stay present, in order, and interleaved only
+within their own message; losing them is `RESOURCE_DESCRIPTION_SPLIT` /
+`RESOURCE_ACTION_LOST`. Keep the complete HTTP method, path, query parameters
+and `{placeholder}` tokens; a URL may wrap only at a whole `/` segment or
+whole query-parameter boundary, and a segment that cannot fit even in the
+shortest legal layout stops the layout delivery (`HTTP_CONTRACT_SPLIT`). Never
+shorten, reword, elide or use `...` to evade these rules; an equivalent wording
+is allowed only when evidence and business meaning are unchanged and no
+resource or HTTP contract is lost. If wording must change business meaning,
+return to the source for a new confirmed baseline.
 
 ## Text and lifeline geometry
 
-Visible diagram text uses business language. Name participants by business role
-or business system, and name data objects by their real business table names;
-these business identities are allowed. Keep the complete HTTP method plus path
+Visible diagram text uses business language. Name lifelines by their boundary
+identity (a readable description may accompany it when needed); concrete
+resource names belong on the messages that interact with that boundary, not in
+the lifeline label. Keep the complete HTTP method plus path
 when an interaction is an HTTP contract (for example
 `POST /v0/admin/esim/sim-operate-sync-records/{businessNo}/retry`): this is the
 interface contract, not code-level wording, and must never be abbreviated,
@@ -142,17 +179,39 @@ text collision, but text escaping its frame is. Wrap participant labels,
 messages, notes and control labels with explicit `<br/>` breaks at semantic
 boundaries. Keep the full evidence-backed wording: never abbreviate or delete
 text, and do not split an identifier when a shorter business label can express
-the same fact. Keep a resource name and its business description together: a
-`table_name（中文说明）`, topic name or service identity with its parenthetical
-stays on one line when the width allows; otherwise put the resource name alone
-and keep `（中文说明）动作` on the next line, never splitting the name or the
-parenthetical itself. When the resource identity alone exceeds the per-line
-budget, wrap it at its own separators (`_`, `.`, `/`, `-`) instead of renaming,
-truncating or abbreviating it. One message carries one semantic. A note that spans several
+the same fact. For a message caption that interacts with a technical boundary,
+keep the resource name and its human-readable description together: the resource
+name, its description and the action form one semantic. When the width allows,
+keep them on one line; otherwise wrap only at semantic boundaries, keeping the
+resource name and its description bound to the action, and never split the
+name or its description itself. When the resource identity alone exceeds the
+per-line budget, wrap it only after its own `_`, `.`, `/`, `:` or `-`
+separators (separator stays on the previous line) instead of renaming,
+truncating or abbreviating it; see
+[Resource identity on messages](#resource-identity-on-messages) for the URL and
+`RESOURCE_ID_SPLIT` rules. One message carries one semantic. A note that spans several
 participants is allowed only when it applies to all of them; prefer
 `Note right of` for long notes. A consuming domain may prohibit notes entirely;
 the shared contract only defines their syntax and geometry when a domain allows
 them.
+
+Explicit `<br/>` breaks must also be semantic. The final native report's
+`native.caption_wrap` rejects fragmented message caption wrapping: three or
+more lines with any line of display width at most 2 (an orphan character or
+punctuation), or four or more lines whose widest line is at most 12 display
+units; display width counts CJK full-width characters as 2
+(`toolkit.core.sequence.display_width`). `native.message_sequence` ignores
+`<br/>` and whitespace when comparing text, so its pass is not wrap
+acceptance. When a connector's midpoint meets an intervening lifeline and
+leaves too little column width, change the Mermaid source: adjust participant
+order (still first-occurrence order), rearrange semantic `<br/>` breaks, or
+use an equivalent caption wording only when evidence and business meaning are
+unchanged and no resource identity, action or complete HTTP contract is lost.
+When the wording would change business meaning, return to the source for a new
+baseline and user confirmation; never delete an evidenced step or resource to
+pass. Never split identifiers, words or parenthetical explanations, and do not
+rely on smaller fonts, turning wrap off or deleting line breaks. After a source
+change, re-convert and run the final native gate and actual SVG measurement.
 
 Disable automatic renderer wrapping (`sequence.wrap=false`) so participant
 identities are not re-broken into overlapping lines, and wrap explicitly.
@@ -213,8 +272,14 @@ shared visual-style normalization unifies every connector to black solid.
 The native SVG must additionally connect every message's complete line-arrow
 head and shaft to the receiver's activation boundary. The installed 0.2.13
 renderer uses a 7-unit marker reference and tail gap, but the supported
-line-arrow tip is 6; use `scripts/normalize-arrow-svg.mjs` on a separate copy
-and the shared executable arrow gate to verify every direction. Do not use SVG
+line-arrow tip is 6. The refX=7 and solid tail gap=7 seen in Feishu SVG
+read-back are the export baseline: run
+`node scripts/normalize-arrow-svg.mjs <input.svg> <output.svg>` only on an
+independent copy of that read-back SVG and use the shared executable arrow gate
+`_line_arrow_problems` for geometry measurement; never write the normalized SVG
+back to the board. The arrow gate checks non-self message endpoints at legal
+activation edges, no longer whitelists center endpoints, parses self-call
+rounded paths and checks the dash tail length. Do not use SVG
 write-back to a native board: it loses structure. If no structure-preserving
 write of this correction is available, fail online acceptance instead of
 claiming that raw node or preview success proves the arrow connection.
@@ -274,6 +339,23 @@ entering activation depth; no span may leak across an alternative branch or
 remain open at diagram end. Keeping a participant active through its return is
 required: do not deactivate it before the response it sends.
 
+Message endpoints must attach to the legal edge of their activation bar. For a
+non-self message, the sender endpoint sits on the bar's far edge (`leftward` →
+`x0`, otherwise `x1`) and the receiver endpoint on the near edge (`leftward` →
+`x1`, otherwise `x0`); a center endpoint fails and prompts pre-activation. For a
+self-call (`sender == receiver`), the converter's native rounded path is valid
+with its arrow tip at the bar's right edge `x1`. whiteboard-cli 0.2.13 puts the
+tip at the center of the receiver's new activation bar (bar width 30, tip 15 px
+inside) when `activate receiver` follows the triggering message, and the fill
+hides the arrow. Fix the Mermaid source: place `activate receiver` before the
+triggering message (pre-activation), or use inline activation such as
+`A->>+B: caption`; never leave `activate` after the message and rely on it. Do
+not edit raw JSON endpoints or write SVG back. The full
+`native_sequence_report(..., unified_style=True)` adds `native.arrow_attachment`
+to check these raw-geometry endpoints; the raw structure report
+`native_sequence_report(mermaid, raw["nodes"], require_edge_padding=False)` is a
+converter-structure check only and does not require that rule.
+
 Dispatch is asynchronous; it does not prove completion. At an unobserved boundary,
 close the visible span with an explicit domain-approved statement and no invented
 return or success. A domain that disallows notes must express that boundary with
@@ -313,6 +395,16 @@ last gaps both 20), plus `native.activation_min_height` (covering bars at least
 readable-height rule when the converter did not produce them; that is not a
 reason to edit it. Return-to-sender spans stay active until their return message
 ends.
+The final report with default `require_edge_padding=True` also requires
+`native.arrow_attachment` (raw-geometry endpoint edges, see Activation and
+control flow), `native.caption_wrap` (fragmented caption wrapping, see Text
+and lifeline geometry), `native.resource_wrap` (legal resource wrapping; it
+needs structured `message_resources`), `native.message_resource` (resource
+content presence), `native.message_sequence` (current-Mermaid conversion
+consistency), `native.semantic_baseline` (ordered business semantics against the
+frozen baseline) and `native.frame_scope` (local business frame range). These
+are independent gates and never substitute for one another. None of these raw
+rules is an online SVG measurement.
 In this native whiteboard workflow, when a long activation obscures a cross-lane
 message, split that activation in the Mermaid into separate spans around the
 intervening exchange, keep the logical processing window and balanced pairs,
@@ -326,24 +418,80 @@ The full online sequence is defined in
 
 whiteboard-cli 0.2.13 exports Mermaid nested `alt`/`loop`/`opt` frames as
 separate top-level single-column tables with no `parent_id`. After activation
-normalization and visual-style unification, run the shared
-`scripts/widen-frames.mjs` helper. It infers nesting only from strict vertical
-containment (`y` through `y + sum(row_sizes)`); identical or partially
-overlapping frame ranges are rejected rather than guessed. The innermost frame
-gets the lifeline range `[max(0, minLifeX - 24), maxLifeRight + 24]`; every
-enclosing parent extends at least `FRAME_NEST_INSET = 16` px beyond each direct
-child on both sides, computed from the inside out. Siblings may share a width,
-but a parent and child never share a left or right border. Outer frames may
-have negative `x` because Feishu board nodes allow it; only the innermost
-target is clamped to canvas origin 0. Each frame still takes the union with its
-original range and never shrinks; its title row is at least 56 px. Messages,
-lifelines, labels, styles, `y`, `node.height` and normalized activation bars
-remain unchanged. Then require the full native report with
-`unified_style=True` to pass, including `native.frame_nesting` (strict
-parent/child borders) and `native.business_language`. A raw or widened report
-with overlapping nested frame borders, or with code-level labels, must fail.
+normalization and visual-style unification, run the shared helper as
+`node <skill-root>/scripts/widen-frames.mjs <source.mmd>
+<diagram.normalized.json> <diagram.widened.json>`. It is not a global
+lifeline-span widener: every control frame covers only the business lifelines
+that control logic actually involves. The source Mermaid is required; without
+it the helper refuses rather than inferring structure from the raw JSON alone.
+Keep the original conversion and the normalized draft untouched and write the
+widened candidate to a new third path; never overwrite an input, reuse an
+existing output or feed a previously widened file back in. Retry from a fresh
+conversion of the same Mermaid.
+
+**Direct participants.** A frame's direct participants are the deduplicated
+sender and receiver endpoints of all real messages that belong to that control
+frame in the Mermaid control tree. A self-call has one participant. Activation
+bars, messages outside the frame, connectors that cross it, declared
+participants or text inside a label never add a participant; do not parse
+labels to guess roles. Record each frame's `frame_participant_ids`,
+`direct_message_ids`, `child_ids` and `range_source` (`messages`, `children`,
+`messages+children`) for independent acceptance. Participants keep the global
+entry-leftmost, first-access order; never reorder them to avoid a collision.
+
+**Range calculation.** A leaf frame's range comes from the actual left/right
+bounds of its direct participants' lifelines (and only edges proven necessary
+by the same-version real raw/SVG fixture; a label box is not presumed to be
+included). It keeps `FRAME_SIDE_INSET = 24` px on each side; for a leaf
+(innermost) frame the left edge stays clamped to `max(0, left - 24)`. A parent is the union
+of its own direct participants, every directly nested child's computed range,
+and the participants of all branches of that control logic, then at least
+`FRAME_NEST_INSET = 16` px outward on both sides, computed inside out. Siblings
+may share a width, but a parent and a direct child never share a left or right
+border. Outer frames may have negative `x` because Feishu board nodes allow
+it. Compute from this business range only: an originally wider frame must be
+allowed to shrink, and no union with the old frame or with global bounds is
+kept. Do not keep irrelevant lifelines because they are declared, activated or
+crossed by a connector.
+
+**Structure and stop conditions.** whiteboard-cli 0.2.13 emits no `parent_id`,
+so the helper correlates frames with the Mermaid control tree and its
+block/branch IDs. Strict vertical containment (`y` through `y + sum(row_sizes)`)
+is only a consistency check; vertical overlap alone never proves parentage,
+because an `alt` arm and its `else` arm are siblings, not nested. Reject
+identical or partially overlapping ranges, structure inconsistent with Mermaid,
+or ambiguous mapping. Stop without writing a candidate when an `opt`/`loop` (or
+another frame) has no binding message and no child: an unprovable business
+scope must not be hidden by a global range, and no message may be fabricated.
+A legitimate empty `alt` branch with no business message is preserved; do not
+delete it or add a placeholder, and compute the parent from its real remaining
+branches. An unsupported control structure (including `par`, which this helper
+does not claim to support) stops with an explicit error; it is never treated as
+supported or as an uncertain success.
+
+**Mutated fields.** The helper sets `node.x`, `node.width`,
+`table.meta.col_sizes[0]` and `table.meta.row_sizes[0] = max(old, 56)`; the
+title-row minimum of 56 px is layout only and never proves readability. Other
+rows, row/column counts, `cells`, styles, `y`, `node.height` (normally 0;
+vertical geometry lives in `row_sizes`), lifelines, normalized activations and
+messages stay unchanged. Its summary keeps global `lifeline_left_px` / right as
+diagnosis only, never as frame bounds. It accepts only the supported fresh
+top-level single-column table fragments; invalid values, a missing title, a
+non-top-level lifeline, a frame with a parent, a missing source Mermaid, an
+input/output collision or an existing output exits non-zero without writing.
+
+Then require the full native report with `unified_style=True` to pass,
+including `native.frame_nesting` (strict parent/child borders),
+`native.frame_scope` (this local business range, re-derived independently from
+the declared participants, not trusted from the helper summary),
+`native.resource_wrap`, `native.message_resource`, `native.message_sequence`,
+`native.semantic_baseline` and `native.business_language`. A raw or widened
+report with overlapping nested frame borders or code-level labels must fail.
 After the authorized write, verify the actual target's frame geometry and text
-again; the helper itself does not render or measure online content.
+again; the helper itself does not render or measure online content. An online
+control title/condition rendered one character per line is an independent real
+text-geometry defect; see [online-whiteboard](online-whiteboard.md) for the
+minimum reproduction and stop rule.
 
 ```mermaid
 sequenceDiagram
@@ -352,10 +500,10 @@ sequenceDiagram
     participant S as 业务服务
     participant D as 数据库
     activate C
-    C->>S: 提交请求
     activate S
-    S->>D: 查询业务数据
+    C->>S: 提交请求
     activate D
+    S->>D: 查询 <resource>（<description>）<action>
     D-->>S: 返回查询结果
     deactivate D
     S-->>C: 返回业务结果
@@ -371,9 +519,24 @@ checks additionally bind messages and roles to their evidence and may add
 domain-specific lifeline, no-note and business-copy gates.
 Missing activation on any declared participant (including an actor), a message
 whose sender or receiver is not active, unknown participants, unbalanced spans
-or invalid control boundaries block delivery. Run the owning domain's existing
-verification and report actual render status. A missing renderer is `not_run`;
-an available renderer failing blocks delivery.
+or invalid control boundaries block delivery. Acceptance must also check
+lifeline granularity and message resource naming:
+
+- every lifeline is one of the allowed boundary categories for that domain;
+  a resource, execution unit or code-level construct used as a lifeline fails;
+- one boundary has one lifeline: a boundary and its internal resource are not
+  two lifelines, and one boundary is not split into one lifeline per resource;
+- every message that interacts with a technical boundary names the concrete
+  resource at that boundary's own resource level, its human-readable
+  description and the action on that message itself; a generic action, a
+  resource name in the lifeline label, a note, a legend or another message does
+  not substitute;
+- a missing or unproved boundary identity or concrete resource is recorded as
+  unresolved and blocks the affected delivery; it is never filled with an
+  invented name, a generic word or an extra lifeline to pass a gate.
+
+Run the owning domain's existing verification and report actual render status.
+A missing renderer is `not_run`; an available renderer failing blocks delivery.
 Before source-derived publication, check activation span coverage, endpoint
 ownership (both message ends on their own participant's activation bar),
 cross-lane activation occlusion, first/last 20-unit edge padding after the
@@ -392,10 +555,80 @@ version file, lock or asset ownership, and grants no cross-domain write authorit
 Requested diagram type is part of the delivery contract. Reflowing, wrapping,
 spacing, reducing a same-type diagram or changing display wording is a layout
 repair only when it keeps the sequence diagram type and its evidenced message
-semantics. Re-expressing the interactions as swimlane cards, state flows or a
-node flowchart changes the delivery type: it is not an equivalent layout of a
-sequence diagram, must have an explicit user choice for that type and its own
-delivery record, and never inherits or completes the original sequence goal.
-Every consumer of this contract must apply the same type lock and stop on
-failed or unavailable online verification; no domain adds an exception. Shared
-reference copies are generated by `scripts/sync_sequence_conventions.py`.
+semantics. Removing an evidenced business step, return, branch, lock, external
+call or failure handling is not a layout repair; the user explicitly requesting
+such a reduction is a new requirement change, recorded with the removed
+semantics, reason and confirmation. Re-expressing the interactions as swimlane
+cards, state flows or a node flowchart changes the delivery type: it is not an
+equivalent layout of a sequence diagram, must have an explicit user choice for
+that type and its own delivery record, and never inherits or completes the
+original sequence goal. Every consumer of this contract must apply the same
+type lock and stop on failed or unavailable online verification; no domain adds
+an exception. Shared reference copies are generated by
+`scripts/sync_sequence_conventions.py`.
+
+## Semantic baseline and delivery gates
+
+The baseline for preservation is the frozen business model or accepted Mermaid
+from which the publication is derived, never an old online board. Its ordered
+semantic digest covers message identity (`step_id`), order, sender/receiver,
+direction and kind; control block and branch IDs, nesting and labels; participant
+first-visit order; resource bindings; and activation coverage and meaning.
+`<br/>`, legal spacing, colors and equivalent legal activation spelling do not
+change the digest. Deleting or merging a message or branch, deleting a return,
+changing a condition, turning an asynchronous step into a synchronous one, or
+reordering evidenced causality must fail `native.semantic_baseline` (and
+`document.semantic_baseline` for the generated Mermaid) with the reduced,
+reordered or deleted identities reported. Identity is the step ID, control or
+branch ID and its evidence ownership, not "the Nth message". Changing only
+display labels of lifelines while preserving the same business interaction may
+be compared by step ID and semantic endpoint roles, not by display aliases.
+
+`native.participants`, `native.message_sequence` and `native.control_frames` are
+consistency checks between the current Mermaid and the current native raw; they
+do not prove the baseline was preserved. `native.message_resource` checks
+resource content presence, `native.resource_wrap` checks legal visual line
+distribution, and `native.semantic_baseline` checks ordered business semantics.
+None substitutes for another. The semantic baseline is carried as
+`semantic_baseline_digest` and `semantic_preserved`, with
+`native.semantic_baseline` and `document.semantic_baseline` in their reports.
+A new publication (local delivery or online release) without a baseline digest
+stops. Historical reports without one are readable only as
+`not_recorded`/未提供 legacy; they never inherit `semantic_preserved=true` and
+are never rewritten. If the user explicitly asks to remove business scope, that
+is a new requirement baseline with the deletion, reason and confirmation
+recorded separately.
+
+Report these fields separately and never collapse them: `semantic_baseline_digest`,
+`semantic_preserved`, `frame_scope`, `resource_wrap`, `online_structure`,
+`online_geometry`, `online_text_geometry`, `converter_defects` (with
+`platform_normalizations` when the platform reports a separate normalization).
+Within the native report keep `native.frame_nesting`, `native.frame_scope`,
+`native.resource_wrap`, `native.message_resource`, `native.message_sequence`
+and `native.caption_wrap` distinct. A missing required item (`not_recorded` or
+`not_run`) cannot yield `accepted`, `original_goal_complete=true` or
+`independent_delivery_accepted=true`; a missing renderer or measurement is
+`not_run`, never a pass.
+
+### External converter and platform defects
+
+A control frame's `alt` / `opt` / `loop` title and condition laid out one
+character per line in the real online SVG is an independent SVG text-geometry
+defect. A `collisions=0` count, `table.meta.style` being correct, or a
+successful raw write does not make that title readable. Verify it with a minimum
+raw→SVG reproduction at fixed `whiteboard-cli` 0.2.13 in three arms: the original
+conversion; only the frame width/title-row height adjusted; and the complete
+existing normalization chain with those adjustments. Retain the raw,
+normalized and widened raw, final SVG and measured cell/text boxes. Until the
+experiment confirms the cause, never hand-fill a control-fragment cell `x` /
+`width` or text box; never rename `alt`, shorten the condition, or move it to
+another message to hide the symptom. If the cause is the external converter or
+platform export, report `online_text_geometry=failed` or `not_run`, keep delivery
+incomplete, and file the minimal reproduction upstream. Only a minimal-
+reproduction-proven deterministic repair inside the source-generated chain may
+be implemented; never edit the tool binary, native nodes by hand, or write an
+SVG back. A platform clearing `combined_fragment.style` while `table.meta.style`
+stays correct is recorded as an independent server-normalization blocker; it
+does not override any other failed gate, and `accepted-server-normalized` never
+means the other gates passed. Do not invent CLI commands or claim real online
+evidence that was not collected.

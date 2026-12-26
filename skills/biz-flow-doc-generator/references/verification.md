@@ -4,7 +4,7 @@
 
 ## 第一阶段
 
-确认测试仓的 `qa/conf/config.yaml` 已提交，并检查安装版帮助及 schema 中的 `--service`。
+确认测试仓的 `qa/conf/config.yaml` 已提交，并检查安装版帮助及 schema 中的 `--service`。业务项目（单仓模式，无 QA 工作区映射）不传 `--service`，只传 `--project <业务项目根>`，命令形态相同；全部 Markdown 与唯一版本文件直接在 `<业务项目根>/docs/biz-flow/`，不创建服务名子目录，版本锁为顶层 `source.git_commit` 格式。
 
 ```text
 devflow biz-flow init --project <测试仓根> --service <服务ID>
@@ -24,7 +24,7 @@ devflow biz-flow check --project <测试仓根> --service <服务ID> --stage ent
 
 ## 第二阶段
 
-取得一次分类授权后：
+取得一次分类授权后。业务项目（单仓模式）执行相同命令，只把 `--project <测试仓根> --service <服务ID>` 换成 `--project <业务项目根>`，不传 `--service`：
 
 ```text
 devflow biz-flow review-changes --project <测试仓根> --service <服务ID>
@@ -56,9 +56,9 @@ prepare/collect 阶段使用宿主原生子代理或明确授权的串行会话�
 
 ## 增量、版本和交付
 
-在 Git 夹具提交新增/修改/删除入口或共享调用变化后，新建 discover/prepare 运行并实际分析，再 collect、check、两次 verify 和 accept。只支持当前 prepare/collect 流程。验证新增归属需确认、受影响入口重分析、删除章节同步清理、未变内容保留；无法读取已验收 commit 时报告无法增量比较，重新分析完整范围。增量复用按 analysis-policy.md 的分层过滤规则逐入口判定，夹具需覆盖：前提满足的入口沿用、注册事实或可达源码变化的入口重新分析、动态注册或反射等无法静态追踪的入口重新分析、adapter 变化全部重新分析；无论沿用与否，check、两次 verify 和 accept 都必须对最终文档完整执行，报告列出复用入口数、重新分析入口数及依据。当前 6.11.0 运行时尚未实现跨包复用，`comparison.reuse` 为 `none`，夹具按全部入口重新分析断言。核对 commit、dirty、fingerprint、固定来源摘要、交互/复核摘要和唯一版本 JSON，任何失败保持原 source.git_commit。
+在 Git 夹具提交新增/修改/删除入口或共享调用变化后，新建 discover/prepare 运行并实际分析，再 collect、check、两次 verify 和 accept。只支持当前 prepare/collect 流程。必须覆盖先 `review-changes` 看文件与模块影响、prepare 后读 `comparison.impact`、对 undetermined 读实际 diff 再决定分析深度的顺序；新增归属需确认、受影响入口重分析、删除章节同步清理、未变内容保留；无法读取已验收 commit 时报告无法增量比较，重新分析完整范围。增量沿用按 analysis-policy.md 逐入口判定，夹具需覆盖：`unaffected` 或经实际 diff 证明无影响的 `undetermined` 且满足全部前提的入口可按受控流程沿用上次已验收分析；注册事实或可达源码变化、动态注册或反射等静态无法追踪、范围外变化或 adapter 变化的入口必须重新分析。当前 6.11.0 的 CLI 不自动复用且 `comparison.reuse=none`，但当前 run 仍应为全部入口建立任务并收齐本轮新结果和回执；沿用入口也须有本轮独立复核。无论沿用与否，check、两次 verify 和 accept 都必须对最终文档完整执行，报告列出沿用入口数、重新分析入口数及依据。核对 commit、dirty、fingerprint、固定来源摘要、交互/复核摘要和唯一版本 JSON，任何失败保持原 source.git_commit。
 
-`comparison.impact` 影响报告的夹具需覆盖：没有已验收基线时 `available` 为 false 且所选范围内全部入口为 `undetermined`；新增入口为 `added`；注册事实变化为 `entry_changed`；入口自身未变但可达源码文件内容与基线不同为 `reachable_source_changed`，`changed_files` 列出变化文件路径；只有扫描范围内没有任何非文档文件变化时，入口自身与可达源码均未变的入口才是 `unaffected`；`unaffected` 只表示基线到目标之间没有可能影响该入口的源码变化，不是完整依赖影响分析，也不构成沿用或跳过分析的依据；范围内存在不属于入口静态可达集合的变化文件时，无论是否存在静态未解析项均为 `undetermined`（`OUTSIDE_REACHABLE_CHANGE` 或 `STATIC_GAP_UNRESOLVED`），`outside_changed_files` 列出这些文件；`git diff` 不可用时为 `DIFF_UNAVAILABLE`，可达源码文件不在两侧扫描范围内或无法读取时为 `REACHABLE_FILE_UNVERIFIABLE`，同样不得输出 `unaffected`；某一侧读取失败的可达文件按 `reachable_source_changed` 报告。基线扫描与 `git diff` 在每次比较中只执行一次。报告只含路径与哈希并经脱敏，不改变 `reuse`、任务派发范围以及 collect、check、verify、accept 的行为，旧 manifest 不含 `impact` 时仍能通过校验。
+`comparison.impact` 影响报告的夹具需覆盖：没有已验收基线时 `available` 为 false 且所选范围内全部入口为 `undetermined`；新增入口为 `added`；注册事实变化为 `entry_changed`；入口自身未变但可达源码文件内容与基线不同为 `reachable_source_changed`，`changed_files` 列出变化文件路径；只有扫描范围内没有任何非文档文件变化时，入口自身与可达源码均未变的入口才是 `unaffected`；`unaffected` 表示基线到目标之间没有可能影响该入口的源码变化，只有再满足 analysis-policy.md 的受控沿用全部前提时才可沿用，否则重新分析；范围内存在不属于入口静态可达集合的变化文件时，无论是否存在静态未解析项均为 `undetermined`（`OUTSIDE_REACHABLE_CHANGE` 或 `STATIC_GAP_UNRESOLVED`），`outside_changed_files` 列出这些文件；`git diff` 不可用时为 `DIFF_UNAVAILABLE`，可达源码文件不在两侧扫描范围内或无法读取时为 `REACHABLE_FILE_UNVERIFIABLE`，同样不得输出 `unaffected`；某一侧读取失败的可达文件按 `reachable_source_changed` 报告。基线扫描与 `git diff` 在每次比较中只执行一次。报告只含路径与哈希并经脱敏，不改变 CLI 的 `reuse`、自动任务派发范围以及 collect、check、verify、accept 的行为，旧 manifest 不含 `impact` 时仍能通过校验。
 
 最终对话直接输出完整三列模块表及排除/疑点类别，不用链接替代；同时返回已脱敏外部 manifest、退出状态、各入口类型覆盖、逐入口未决、两次稳定性。实际目标项目的扫描及流程文档证据是验收依据，夹具通过不能代替实际项目验证。
 
@@ -115,7 +115,7 @@ V1–V8、V13、V14 在 Git 夹具上覆盖 Java/Spring、Python/FastAPI、TypeS
 
 用[预约名额示例](appointment-capacity.md)核对分发器与仓内处理器的证据角色。回归覆盖只有入口证明、混入无关目标、将 `boundary` 改为 `resolved` 规避校验、候选无法区分、漏画子图读写和把后台完成画成同步成功。仓内委托补齐后、真正外部边界证明充分后及直接返回固定结果的入口均可通过。在代表性流程上独立复核结果语义，结合 `inspect --validate-result`、`collect`、`check`、`verify` 和 `accept` 诊断定位失败入口。
 
-静态 facts 漏报或误分类但由固定源码补充的 middleware、storage、external 或 executor 生命线，同样必须绑定有效来源证明；它们不能被折叠到当前服务。
+静态 facts 漏报或误分类但由固定源码补充的 middleware、external 或 database 生命线，同样必须绑定有效来源证明；它们不能被折叠到当前服务。本领域只允许 [diagram-conventions](diagram-conventions.md) 所列边界类别中更窄的调用方、微服务、外部服务、中间件、数据库和 Kafka；`storage`、`executor` 及其他执行单元、代码构件不是生命线，也不得用它们补齐交互。消息 caption 上的资源名、描述与动作按共享规范核对，缺失证据保留未决。
 
 business_flow 默认模式下，check/verify/accept 额外复核来源证明（固定提交快照的路径、行区间和片段 SHA-256）、生命线身份与跨入口标签一致、当前项目微服务/其他微服务/外部服务/中间件/数据库生命线与跨入口标签一致、禁止表/视图/集合/领域服务/定时任务处理器/线程池生命线、数据库消息是否写出每个持久化对象的精确名称/中文描述/动作、每个声明生命线（含 actor/caller）是否有成对激活块、同一 alias 是否存在已激活时的重复 `activate` 或仅隔空行/证据/交互注释的 `deactivate`→`activate` 碎片窗口（`BUSINESS_ACTIVATION_DUPLICATE` / `BUSINESS_ACTIVATION_FRAGMENTED`，诊断带行号）、每条消息的发送方和接收方是否均落在各自的激活条上、Kafka 等消息中间件是否写出具体 topic、每个 branch fact 是否有图内控制块和分支结果、按 `finding_ids` 分组的 gap 对账证据覆盖每个成员引用位置、图内证据注释、复杂流程拆分与矩阵行分配、矩阵每行是否声明 `visibility`、阅读层是否只渲染业务分支且省略空表、正文是否不再出现“输入/结果/失败”段落，以及排版检查报告。每个 finding 必须恰好出现在一个 assessment；重复、遗漏或未知 ID 均失败。静态 gap 本身只产生 `analysis_required`，不能直接置为 `blocked`；`boundary` 必须说明入口自身结果已由源码证明，并且不能覆盖入口写入、状态、异常、响应或真实对象。`review.outcome` 与至少一条矩阵结果必须带固定提交来源；适配器没有 outcome 事实时，Agent 仍可用源码证据补齐，无法证明则填 `unknowns` 并阻断。源码哈希或路径不安全、gap 未对账或存在 unknowns、结构化图形证据缺失、禁用生命线或激活条不完整、父流程重复子流程业务行、子流程拆分未分配原矩阵行、Mermaid 图缺失、激活条不平衡、数据库表名或 Kafka topic 未写出、渲染或排版校验失败都阻断验收；工作区改动不能改变来源结论。阅读层实现与排版脚本说明见 [presentation.md](presentation.md)。
 

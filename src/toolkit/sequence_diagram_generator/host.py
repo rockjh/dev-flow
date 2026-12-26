@@ -7,7 +7,7 @@ from ..core.errors import DevflowError, ExitCode
 from .delivery import _implementation_language_hits
 from .models import HostExecutionReport, HostTask, SemanticAnnotations, SequenceBlock, TaskPackage
 from .repository import digest, stable_id, to_dict
-from .validation import target_evidence
+from .validation import proposal_lifeline_problems, scope_lifeline_problems, target_evidence
 
 
 class HostHandoff:
@@ -180,6 +180,12 @@ class HostHandoff:
                     raise DevflowError("GATE_FAILED", "task analysis must cover exactly its declared entries", ExitCode.GATE_FAILED)
             elif result.analyses:
                 raise DevflowError("GATE_FAILED", "requirement task must not submit code analysis", ExitCode.GATE_FAILED)
+            for analysis in result.analyses:
+                if problems := scope_lifeline_problems(analysis):
+                    raise DevflowError("GATE_FAILED", "lifeline boundary or message resource declaration is invalid: " + "；".join(problems[:6]), ExitCode.GATE_FAILED)
+            if not task.segment_ids and (result.annotations.proposed_boundaries or any(
+                    step.sender_resource or step.receiver_resource for step in result.annotations.proposed_steps)):
+                raise DevflowError("GATE_FAILED", "code-only task submitted boundary or resource declarations outside its scope", ExitCode.GATE_FAILED)
             allowed_scopes = list(result.analyses)
             targets = {step.step_id for scope in allowed_scopes for step in scope.steps}
             targets.update(symbol.symbol_id for scope in allowed_scopes for symbol in scope.symbols)
@@ -212,6 +218,13 @@ class HostHandoff:
                     or not refs or not refs <= set(task.segment_ids) | requirement_ids
                     or not control.exit_ids or len(set(control.exit_ids)) != len(control.exit_ids)):
                     raise DevflowError("GATE_FAILED", "proposal control is missing requirement evidence", ExitCode.GATE_FAILED)
+            if task.segment_ids:
+                proposal_evidence = set(task.segment_ids) | requirement_ids
+                for boundary in result.annotations.proposed_boundaries:
+                    if not boundary.evidence_ids or not set(boundary.evidence_ids) <= proposal_evidence:
+                        raise DevflowError("GATE_FAILED", f"proposal boundary lacks requirement evidence: {boundary.alias}", ExitCode.GATE_FAILED)
+                if problems := proposal_lifeline_problems(result.annotations, proposal_evidence):
+                    raise DevflowError("GATE_FAILED", "proposal lifeline boundary or message resource declaration is invalid: " + "；".join(problems[:6]), ExitCode.GATE_FAILED)
             if result.annotations.proposed_sequence:
                 used_steps, used_controls = [], []
                 def visit(block):
@@ -238,7 +251,8 @@ class HostHandoff:
             tuple(x for r in submission.results for x in r.annotations.requirements), tuple(x for r in submission.results for x in r.annotations.links),
             tuple(x for r in submission.results for x in r.annotations.proposed_steps), tuple(x for r in submission.results for x in r.annotations.excluded_segments),
             tuple(x for r in submission.results for x in r.annotations.proposed_controls),
-            next((r.annotations.proposed_sequence for r in submission.results if r.annotations.proposed_sequence), None))
+            next((r.annotations.proposed_sequence for r in submission.results if r.annotations.proposed_sequence), None),
+            tuple(x for r in submission.results for x in r.annotations.proposed_boundaries))
         if len({label.target_id for label in annotations.labels}) != len(annotations.labels):
             raise DevflowError("GATE_FAILED", "multiple tasks supplied conflicting labels for one target", ExitCode.GATE_FAILED)
         return annotations, scopes

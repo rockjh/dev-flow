@@ -27,7 +27,7 @@ from ..core.errors import DevflowError
 from ..core.redaction import redact
 from .api_render import (
     _data_strings, case_function, endpoint_assets, facade_operations, operation_name, package_id,
-    render_api, render_case, render_endpoint_diagram, safe_route, test_footer, test_header,
+    load_diagram_data_sources, render_api, render_case, render_endpoint_diagram, safe_route, test_footer, test_header,
 )
 
 STATE = "contracts/generation-state.yaml"
@@ -432,7 +432,7 @@ def _data_controls_by_case(controls_path, snapshot, source, service, legacy, rul
     return controls
 
 
-def _module_artifacts(legacy, service, module, metadata, manifest, rules, controls, operation_names, mock_roles):
+def _module_artifacts(legacy, service, module, metadata, manifest, rules, controls, operation_names, mock_roles, *, data_sources=None):
     old = legacy / "modules" / module
     target = f"contracts/{service}/{module}"
     workspace = operation_names is not None
@@ -556,7 +556,7 @@ def _module_artifacts(legacy, service, module, metadata, manifest, rules, contro
                 continue
             binding = endpoint["python"]
             graph_cases = [case for case in cases if case.get("data", {}).get("file") == binding["data_file"]]
-            artifacts[binding["diagram_file"]] = render_endpoint_diagram(service, endpoint, graph_cases).encode("utf-8")
+            artifacts[binding["diagram_file"]] = render_endpoint_diagram(service, endpoint, graph_cases, data_sources=data_sources).encode("utf-8")
         footer = test_footer(service, module)
         scripts = {path: script + footer for path, script in scripts.items()}
     else:
@@ -804,10 +804,11 @@ def generate_api(qa_root: Path, *, service: str, openapi: Path | None = None, mo
                                                  for name, endpoints in grouped.items()}) if workspace else None
             pending = []
             changed_modules, skipped_modules, removed, new, changed_endpoints = [], [], [], [], []
+            data_sources = load_diagram_data_sources(qa_root)
             for name in selected:
                 if workspace and name == "api":
                     raise ValueError(f"模块 {service}/{name} 与服务共享 api.py 的导入名冲突")
-                artifacts, detail = _module_artifacts(legacy, service, name, metadata[name], manifest, rules, controls, operation_names, roles)
+                artifacts, detail = _module_artifacts(legacy, service, name, metadata[name], manifest, rules, controls, operation_names, roles, data_sources=data_sources)
                 previous_module = previous.get("modules", {}).get(name, {})
                 if previous_module.get("review_bases"):
                     from .api_review import _validated
@@ -969,7 +970,7 @@ def _validate_request_sample(case, endpoint, original, proposed):
             raise ValueError(f"{label} 改变了冻结的协议覆盖条件")
 
 
-def _check_endpoint_assets(root, service, module, endpoint, cases, files, approved, proposals):
+def _check_endpoint_assets(root, service, module, endpoint, cases, files, approved, proposals, *, data_sources=None):
     binding = endpoint["python"]
     identifier = endpoint["id"]
     if binding != {"file": f"api/{service}/api.py", "function": binding["function"],
@@ -1018,7 +1019,7 @@ def _check_endpoint_assets(root, service, module, endpoint, cases, files, approv
             proposals[case_id] = record
     if _path(root, binding["test_file"]).read_bytes() != (code + test_footer(service, module)).encode("utf-8"):
         issues.append(f"操作 {identifier} 的脚本与调用、断言契约不一致：{binding['test_file']}")
-    diagram = render_endpoint_diagram(service, endpoint, [row for row in cases if row["id"] in expected_data])
+    diagram = render_endpoint_diagram(service, endpoint, [row for row in cases if row["id"] in expected_data], data_sources=data_sources)
     if _path(root, binding["diagram_file"]).read_bytes() != diagram.encode("utf-8"):
         issues.append(f"操作 {identifier} 的时序图与测试调用不一致：{binding['diagram_file']}")
     return issues
@@ -1097,7 +1098,8 @@ def _check_module(qa_root, service, module, detail, rules, *, workspace=False, d
                 continue
             rows = [case for case in cases.values() if case["endpoint_id"] == endpoint["id"]]
             diagnostics.extend(_check_endpoint_assets(qa_root, service, module, endpoint, rows, files,
-                                                       detail.get("data_reviews", {}), data_proposals))
+                                                       detail.get("data_reviews", {}), data_proposals,
+                                                       data_sources=load_diagram_data_sources(qa_root)))
     expected_tests = {}
     prefix = f"{'api' if workspace else 'tests/api'}/{service}/{module}/"
     for case_id, case in cases.items():

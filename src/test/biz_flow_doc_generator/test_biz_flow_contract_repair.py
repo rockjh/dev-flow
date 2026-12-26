@@ -2,13 +2,15 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import subprocess
 
 import pytest
 
-from toolkit.biz_flow_doc_generator import host
+from toolkit.biz_flow_doc_generator import cli, host
 from toolkit.biz_flow_doc_generator.cli import _change_review_document_errors, _document_body_digests
 from toolkit.biz_flow_doc_generator.presentation import diagram_metrics, validate_presentation
 from toolkit.biz_flow_doc_generator.validation import DOCUMENT_BODY_DIGEST_VERSION, document_body_digest
+from toolkit.core import artifacts
 
 
 def _presentation():
@@ -180,3 +182,79 @@ def test_old_digest_package_requires_prepare_and_cannot_replace_baseline(tmp_pat
     assert host.validate_package(manifest) == []
     manifest["document_body_digests"] = {"订单.md": "b" * 64}
     assert "PACKAGE_BINDING_MISMATCH: document_body_digests" in host.validate_package(manifest)
+
+
+def _commit_fixture(root: Path, files: dict[str, str]) -> None:
+    """在临时 Git 仓提交固定文件，供单仓与工作区两种模式的入口判定使用。"""
+    root.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "."], cwd=root, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+         "commit", "-qm", "fixture"],
+        cwd=root, check=True,
+    )
+
+
+def test_business_project_standalone_mode_omits_service_and_writes_docs_biz_flow_directly(
+    tmp_path: Path, monkeypatch,
+):
+    """业务项目单仓模式只传 --project：文档直接位于 docs/biz-flow/，不再区分服务名。"""
+    state = tmp_path / "state"
+    for module in (artifacts, cli, host):
+        monkeypatch.setattr(module, "state_root", lambda: state)
+    business = tmp_path / "business"
+    _commit_fixture(business, {
+        "app.py": (
+            "from fastapi import FastAPI\n"
+            "app = FastAPI()\n"
+            "# 查询订单\n"
+            "@app.get('/orders')\n"
+            "def orders():\n"
+            "    return []\n"
+        ),
+    })
+    args = ["--project", str(business)]
+    assert cli.init_command(args) == 0
+    assert cli.discover_command(args) == 0
+    assert cli.check_command([*args, "--stage", "entries"]) == 0
+    assert cli.review_changes_command(args) == 0
+    docs = business / "docs" / "biz-flow"
+    assert docs.is_dir()
+    assert not any(path.is_dir() for path in docs.iterdir())
+    names = {path.name for path in docs.iterdir()}
+    assert "业务流程覆盖总览.md" in names
+    assert any(name.endswith(".md") and name != "业务流程覆盖总览.md" for name in names)
+    assert "biz-flow-doc-generator-version.json" in names
+    lock = json.loads((docs / "biz-flow-doc-generator-version.json").read_text(encoding="utf-8"))
+    assert lock["artifact_root"] == "docs/biz-flow"
+    assert lock["source"] == {"git_commit": None}
+    assert "services" not in lock
+
+
+def test_qa_workspace_mapping_still_requires_explicit_service(tmp_path: Path, monkeypatch, capsys):
+    """已提交工作区映射的测试仓仍须显式 --service，不能把服务级文档根退化成单仓。"""
+    state = tmp_path / "state"
+    for module in (artifacts, cli, host):
+        monkeypatch.setattr(module, "state_root", lambda: state)
+    business = tmp_path / "business"
+    _commit_fixture(business, {
+        "app.py": "from fastapi import FastAPI\napp = FastAPI()\n@app.get('/orders')\ndef orders():\n    return []\n",
+    })
+    workspace = tmp_path / "qa-project"
+    _commit_fixture(workspace, {
+        "qa/conf/config.yaml": (
+            "active_environment: local\n"
+            "repositories:\n"
+            "  - service_id: orders\n"
+            "    path: ../business\n"
+        ),
+    })
+    assert cli.init_command(["--project", str(workspace)]) == 8
+    assert "需要 --service" in capsys.readouterr().err
+    assert not (workspace / "docs").exists()
+    assert not (business / "docs").exists()

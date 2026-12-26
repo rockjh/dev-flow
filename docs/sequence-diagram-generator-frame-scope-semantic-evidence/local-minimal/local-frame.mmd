@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant A as 调用方
+    participant B as 服务方
+    participant C as 协作方
+    A->>B: 提交请求
+    opt 仅服务方处理
+        B->>C: 同步数据
+        C-->>B: 返回结果
+    end
+    alt 条件满足
+        B->>A: 返回成功
+    else 条件不满足
+        B->>A: 返回失败
+    end
+    loop 每个批次
+        A->>B: 发送批次
+        B-->>A: 批次结果
+    end

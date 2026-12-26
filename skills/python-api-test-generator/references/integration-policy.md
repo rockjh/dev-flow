@@ -13,7 +13,7 @@
 
 ## 固定提交的上游交接
 
-1. 先核对独立测试项目、各服务仓库及授权范围，按 [Git 版本](version-management.md) 固定目标。新服务登记后、任何生成前，先运行只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]`。按真实仓库去重，把同一 SHA 供该仓库的所有服务使用。核对实际变更路径和 `target_commit`、`biz_commit`、`test_commit`。只有完整验收的文档和已封印的测试输入可以分别作为 `biz_commit`、`test_commit`。登记 pin 无法证明测试已生成。
+1. 先核对独立测试项目、各服务仓库及授权范围，按 [Git 版本](version-management.md) 固定目标。新服务登记后、任何生成前，先运行只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]`。按真实仓库去重，把同一 SHA 供该仓库的所有服务使用。先读 `changed_files`、`affected_scenarios`、`affected_custom` 判断本次增量影响，并核对 `target_commit`、`biz_commit`、`test_commit`。只有完整验收的文档和已封印的测试输入可以分别作为 `biz_commit`、`test_commit`。登记 pin 无法证明测试已生成。
 2. 根据 `biz_status`、`next_action`、实际输入及作用域决定下一步。`accepted` 时复用文档。`up_to_date` 仍需确认本次涉及的协议、业务包归属、脚本、项目依赖和场景未变，并检查[覆盖状态](coverage-manifest.md)。`update_tests` 时确认冻结输入已就绪，再准备测试候选。同一 SHA 的验收批次变更也要核对已封印的验收回执和摘要。只读查询返回差异与建议。
 3. `stale`、`missing` 或 `unaccepted` 时，先核对测试仓文档写入授权。主 Agent 在宿主切换到 `biz-flow-doc-generator`，传入测试仓、服务、只读业务仓路径、固定完整 SHA、全仓入口范围和权限。分支名、最新/历史模式不再属于交接身份。缺授权、手改、归属不明或锁不兼容时，报告受影响的仓库、服务、目标和诊断，暂停相关工作。
 4. 核对安装版 `devflow biz-flow` 支持 `--project <独立测试项目> --service <服务ID>`。其文档写入测试仓 `docs/biz-flow/<service_id>/`。必要时 `init`，再用同一绑定运行 `discover --commit <固定SHA>`、`check --stage entries --commit <固定SHA>`。展示完整分类和不确定项，取得或复用有效确认，`prepare --commit <固定SHA> --confirm`。省略 `--commit` 时只取业务仓当前 `HEAD` 一次并冻结；显式提交只要求本地存在该提交对象。宿主真实派发、等待及收集，完成 `collect`、`check`、连续两次成功 `verify` 和 `accept`。遇到失败先定位并修复，重新 `check` 及两次 `verify` 后才调用 `accept`。用户明确要求修订同一提交时，按安装版帮助使用 `discover --refresh --project <测试仓根> --service <服务ID>`。

@@ -10,8 +10,11 @@ from collections import Counter
 from pathlib import PurePosixPath
 from urllib.parse import unquote, urlsplit
 
+import yaml
+
 from . import fixtures as fixture_source
 from .parse_openapi import _response_evidence, endpoint_business_action, header_environment_name, request_body_schema
+from ..core.lifeline import lifeline_boundary_problems, message_resource_problems
 from ..core.redaction import SENSITIVE_KEY, redact
 from ..core.sequence import ensure_sequence_layout, participant_declaration, validate_sequence, wrap_label
 
@@ -341,12 +344,95 @@ def test_footer(service, module):
     return f'\n\nif __name__ == "__main__":\n    raise SystemExit(run_script(__file__, "api", "{service}", "{module}"))\n'
 
 
-def render_endpoint_diagram(service, endpoint, cases):
+def load_diagram_data_sources(qa_root):
+    """只读环境中的静态数据源登记，用于生命线边界与资源消息；不解析凭据、不连接。"""
+    root = PurePosixPath(str(qa_root).replace("\\", "/"))
+    common_path = root / "conf" / "config.yaml"
+    if not common_path.is_file():
+        return None
+    try:
+        common = yaml.safe_load(common_path.read_text(encoding="utf-8")) or {}
+        environment = common.get("active_environment")
+        if not isinstance(environment, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", environment):
+            return None
+        env_path = root / "env" / f"{environment}.yaml"
+        if not env_path.is_file():
+            return None
+        document = yaml.safe_load(env_path.read_text(encoding="utf-8")) or {}
+    except (OSError, ValueError, yaml.YAMLError):
+        return None
+    sources = document.get("data_sources")
+    return sources if isinstance(sources, dict) else None
+
+
+def _diagram_boundary(source_name, source, role):
+    """返回边界身份和可读标签；只使用不含凭据的静态登记字段。"""
+    driver = source.get("driver")
+    identity = source.get("boundary")
+    if not isinstance(identity, str) or not identity.strip():
+        if driver in {"mysql", "sqlite"}:
+            target = source.get("database") if driver == "mysql" else source.get("path")
+            if driver == "mysql" and isinstance(target, str) and target.strip():
+                host = source.get("host")
+                identity = (f"mysql:{host}:{source.get('port', 3306)}/{target}"
+                            if isinstance(host, str) and host.strip() else None)
+            else:
+                identity = f"{driver}:{target}" if isinstance(target, str) and target.strip() else None
+        elif driver == "redis":
+            host = source.get("host")
+            identity = f"redis:{host}:{source.get('port', 6379)}/{source.get('db', 0)}" if isinstance(host, str) and host.strip() else None
+        elif driver == "elasticsearch":
+            urls = source.get("urls")
+            identity = f"elasticsearch:{urls[0]}" if isinstance(urls, list) and urls and isinstance(urls[0], str) else None
+        elif driver == "kafka":
+            identity = f"kafka:{source.get('bootstrap_servers')}" if isinstance(source.get("bootstrap_servers"), str) else None
+    if not isinstance(identity, str) or not identity.strip():
+        raise ValueError(f"数据源 {source_name} 缺少可证据化的边界身份")
+    # URL 或连接串可能带凭据；边界身份绝不写入 userinfo。
+    if "://" in identity:
+        parts = urlsplit(identity)
+        if parts.username or parts.password:
+            raise ValueError(f"数据源 {source_name} 的边界身份不得包含凭据")
+    label = source.get("label")
+    if not isinstance(label, str) or not label.strip():
+        label = source_name
+    return identity, label, role
+
+
+def _diagram_resource_id(driver, resource, source=None):
+    if driver in {"mysql", "sqlite"}:
+        value = resource.get("table")
+    elif driver == "elasticsearch":
+        value = resource.get("index")
+    elif driver == "kafka":
+        value = resource.get("topic")
+    elif driver == "redis":
+        value = resource.get("key_template") or (source or {}).get("key_template")
+    else:
+        value = None
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{driver or '数据源'} 资源缺少具体资源标识")
+    return value
+
+
+def _diagram_caption(resource_id, description, action):
+    """把资源标识、描述与动作放在同一条消息上；资源标识和描述作为不可拆语义单元。"""
+    head = f"{resource_id}（{description}）" if not resource_id.endswith("）") else resource_id
+    if any(token in head for token in (";", "`", "<", ">", "\r", "\n")):
+        head = head.replace(";", "；").replace("`", "＇").replace("<", "＜").replace(">", "＞").replace("\r", " ").replace("\n", " ")
+    caption = f"{head}<br/>{action}"
+    if ";" in caption or any(token in caption.replace("<br/>", "") for token in "`<>"):
+        raise ValueError("资源消息含有无效的时序图字符")
+    return wrap_label(caption, width=32)
+
+
+def render_endpoint_diagram(service, endpoint, cases, *, data_sources=None):
     title = PurePosixPath(endpoint["python"]["diagram_file"]).stem
     lines = ["sequenceDiagram", "    autonumber",
              "    " + participant_declaration("T", "Python 测试脚本", "actor"),
              "    " + participant_declaration("S", wrap_label(service), "service"),
              "    activate T"]
+
     def route_label(method, path):
         label = wrap_label(f"{method} {path}")
         if ";" in label or any(char in label.replace("<br/>", "") for char in "<>`\r\n"):
@@ -355,25 +441,68 @@ def render_endpoint_diagram(service, endpoint, cases):
 
     route = route_label(endpoint["method"], endpoint["path"])
     roles = {"T": "actor", "S": "service"}
-    paths, resources = set(), {}
+    boundaries = {"T": ("test-initiator", "actor"), "S": (service, "service")}
+    resources = {}
+    boundary_messages = []
+    resource_messages = []
 
     def resource_steps(rows):
         return tuple((row["source"], row["resource"]) for row in rows)
 
+    paths = set()
     for case in cases:
         controls = case.get("data_controls", {})
         mocks = tuple(tuple((row[phase]["method"], row[phase]["path"])
                             for phase in ("inspect", "inject", "cleanup", "verify")) for row in case.get("mock_controls", []))
         paths.add((resource_steps(controls.get("prepare", [])), resource_steps(controls.get("assert", [])), bool(case.get("fixture_paths")), mocks))
-    for resource in sorted({item for prepare, observe, _, _ in paths for item in (*prepare, *observe)}):
-        alias = f"D{len(resources) + 1}"
-        roles[alias] = "database"
-        resources[resource] = alias
-        lines.append("    " + participant_declaration(alias, wrap_label("/".join(resource)), "database"))
+    referenced = sorted({item for prepare, observe, _, _ in paths for item in (*prepare, *observe)})
+    if referenced and not isinstance(data_sources, dict):
+        raise ValueError("接口时序图含数据控制，但环境未登记 data_sources，不能推断数据库或中间件边界")
+    for source_name, resource_name in referenced:
+        source = (data_sources or {}).get(source_name)
+        if not isinstance(source, dict):
+            raise ValueError(f"接口时序图的数据源 {source_name} 未在环境登记")
+        driver = source.get("driver")
+        if driver in {"mysql", "sqlite", "elasticsearch"}:
+            role = "database"
+        elif driver in {"redis", "kafka"}:
+            role = "middleware"
+        else:
+            raise ValueError(f"数据源 {source_name} 的驱动无法映射到允许的交互边界")
+        registered = source.get("resources")
+        resource = registered.get(resource_name) if isinstance(registered, dict) else None
+        if not isinstance(resource, dict):
+            raise ValueError(f"数据源 {source_name} 未登记资源 {resource_name}")
+        description = resource.get("description")
+        if not isinstance(description, str) or not description.strip():
+            raise ValueError(f"数据源 {source_name}/{resource_name} 缺少可读资源描述，不能生成资源消息")
+        resource_id = _diagram_resource_id(driver, resource, source)
+        identity, label, role = _diagram_boundary(source_name, source, role)
+        key = (identity, role)
+        if key not in resources:
+            alias = f"B{len(resources) + 1}"
+            resources[key] = alias
+            roles[alias] = role
+            boundaries[alias] = (identity, role)
+            lines.append("    " + participant_declaration(alias, wrap_label(label), role))
+        resource_messages.append((source_name, resource_name, resource_id, description))
 
-    def database(resource, message, reply, indent):
-        alias = resources[resource]
+    def resource_message(source_name, resource_name, action, reply, indent):
+        source = data_sources[source_name]
+        driver = source.get("driver")
+        role = "database" if driver in {"mysql", "sqlite", "elasticsearch"} else "middleware"
+        identity, _, _ = _diagram_boundary(source_name, source, role)
+        alias = resources[(identity, role)]
+        registered = source["resources"][resource_name]
+        resource_id = _diagram_resource_id(driver, registered, source)
+        description = registered["description"]
+        message = _diagram_caption(resource_id, description, action)
         lines.extend((f"{indent}T->>+{alias}: {message}", f"{indent}{alias}-->>-T: {reply}"))
+        boundary_messages.append({"sender": "T", "receiver": alias, "sender_role": "actor", "receiver_role": role,
+                                  "sender_resource": None,
+                                  "receiver_resource": {"resource_id": resource_id, "description": description,
+                                                        "action": action, "evidence_ids": ("source-config",)},
+                                  "resource_required": True})
 
     def mock_step(operation, message, reply, indent):
         lines.extend((f"{indent}T->>+S: {message}<br/>{route_label(*operation)}", f"{indent}S-->>-T: {reply}"))
@@ -387,7 +516,7 @@ def render_endpoint_diagram(service, endpoint, cases):
             lines.append(f"    {'alt' if index == 1 else 'else'} {label} {index}")
         indent = "        " if scoped else "    "
         for resource in prepare:
-            database(resource, "准备本次测试数据", "返回准备结果", indent)
+            resource_message(*resource, "准备本次测试数据", "返回准备结果", indent)
         for inspect, inject, _, _ in mocks:
             mock_step(inspect, "检查 Mock 资源", "返回注入状态", indent)
             lines.append(f"{indent}opt 资源空闲")
@@ -402,7 +531,7 @@ def render_endpoint_diagram(service, endpoint, cases):
         if paths:
             lines.append(f"{indent}Note right of T: 校验 HTTP 状态和业务断言")
         for resource in observe:
-            database(resource, "查询待校验数据", "返回数据供断言", indent)
+            resource_message(*resource, "查询待校验数据", "返回数据供断言", indent)
         if mocks:
             indent = indent[:-4]
             lines.append(f"{indent}end")
@@ -415,11 +544,17 @@ def render_endpoint_diagram(service, endpoint, cases):
                 mock_step(verify, "验证 Mock 恢复", "返回残留状态", indent + "    ")
                 lines.append(f"{indent}end")
         for resource in reversed(prepare):
-            database(resource, "退出时清理本次数据", "返回清理结果", indent)
+            resource_message(*resource, "退出时清理本次数据", "返回清理结果", indent)
     if len(paths) != 1:
         lines.append("    end")
     lines.append("    deactivate T")
     diagram = ensure_sequence_layout("\n".join(lines))
-    if errors := validate_sequence(diagram, roles):
+    boundary_problems = lifeline_boundary_problems(
+        [{"alias": alias, "role": role, "identity": identity, "evidence_ids": ("source-config",)}
+         for alias, (identity, role) in boundaries.items()])
+    resource_problems = []
+    for message in boundary_messages:
+        resource_problems.extend(message_resource_problems(message["receiver_role"], message["receiver_resource"]))
+    if errors := [*boundary_problems, *resource_problems, *validate_sequence(diagram, roles)]:
         raise ValueError(f"接口 {endpoint['id']} 的时序图无效：{'；'.join(errors)}")
     return f"# {title}\n\n```mermaid\n{diagram}\n```\n"

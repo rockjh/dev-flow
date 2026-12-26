@@ -65,6 +65,103 @@ class SkillContractTests(unittest.TestCase):
             prompt.write_text("default_prompt: Read the local workflow", encoding="utf-8")
             self.assertTrue(sync(skills, check=True))
 
+    def test_shared_sequence_conventions_define_boundary_lifelines_and_message_resources(self) -> None:
+        owner = SKILLS / SEQUENCE_RULES["OWNER"]
+        reference = SEQUENCE_RULES["REFERENCE"]
+        conventions = (owner / reference).read_text(encoding="utf-8")
+        lower = conventions.lower()
+        normalized = " ".join(lower.split())
+
+        # 资源级允许表、executor 角色允许与资源级生命线措辞不得回到共享规范。
+        for obsolete in (
+            "resource-level candidates",
+            "resource-level lifeline examples",
+            "| `executor` |",
+            "| `executor` ",
+        ):
+            self.assertNotIn(obsolete, lower)
+        self.assertNotRegex(lower, r"(?m)^\s*\|\s*`?(?:middleware|database|storage|executor)`?\s*\|")
+
+        # 边界级规则：生命线是交互边界，一个边界一条生命线；内部资源、执行单元、
+        # 代码构件都不是生命线。
+        for marker in (
+            "allowed lifeline categories",
+            "one boundary is one lifeline",
+            "never draw a resource inside a boundary as a lifeline",
+            "thread pools, executors",
+            "code-level constructs",
+            "`executor` is not a lifeline role",
+            "may not allow a resource-level lifeline",
+            "record the unresolved fact and stop the affected delivery",
+            "other code-level constructs",
+            "may not allow a resource-level lifeline",
+        ):
+            self.assertIn(marker, normalized)
+
+        # 消息资源规则：技术边界的消息 caption 自身必须给出具体资源、可读描述和动作。
+        for marker in (
+            "### resource identity on messages",
+            "caption must identify",
+            "concrete resource",
+            "human-readable description",
+            "and the action",
+            "on that message itself",
+            "do not invent a resource",
+            "record the gap and stop",
+        ):
+            self.assertIn(marker, normalized)
+
+        # 共享规范不得绑定自然语言、标点或固定措辞。
+        for language_bound in ("chinese description", "中文", "（中文说明）", "table_name"):
+            self.assertNotIn(language_bound, lower)
+
+        # 消费者副本必须与 owner 一致（包括生成头）；比较前只归一化换行符。
+        expected = (SEQUENCE_RULES["GENERATED"] + conventions.encode("utf-8")).replace(b"\r\n", b"\n")
+        for consumer in ("biz-flow-doc-generator", "python-api-test-generator"):
+            copy = SKILLS / consumer / reference
+            self.assertEqual(expected, copy.read_bytes().replace(b"\r\n", b"\n"), copy)
+
+        # 通用 Skill 的强约束与默认提示词必须路由同一份边界规则。
+        skill_text = (owner / "SKILL.md").read_text(encoding="utf-8")
+        prompt = yaml.safe_load((owner / "agents/openai.yaml").read_text(encoding="utf-8"))["interface"]["default_prompt"]
+        for document in (skill_text, prompt):
+            self.assertIn("one boundary is one lifeline", document)
+            self.assertIn("human-readable description", document)
+            self.assertIn("unresolved", document)
+        self.assertIn("references/diagram-conventions.md", skill_text)
+        self.assertIn("references/diagram-conventions.md", prompt)
+
+    def test_biz_flow_keeps_stricter_boundary_rules_without_storage_or_executor_lifelines(self) -> None:
+        skill = SKILLS / "biz-flow-doc-generator"
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        policy = (skill / "references/analysis-policy.md").read_text(encoding="utf-8")
+        presentation = (skill / "references/presentation.md").read_text(encoding="utf-8")
+        verification = (skill / "references/verification.md").read_text(encoding="utf-8")
+        combined = "\n".join((text, policy, presentation, verification))
+
+        # 旧的自相矛盾措辞不得回来：storage/executor 不能再被写成允许或可补齐的生命线。
+        for obsolete in (
+            "属于 `storage`、`middleware`、`external` 或 `executor` 的每条生命线",
+            "middleware、storage、external 或 executor 生命线",
+            "(`service`, `middleware`, `database`, `storage`, `external`)",
+        ):
+            self.assertNotIn(obsolete, combined)
+
+        # 各文档指向共享规范并只保留领域增量；更严格的领域硬门禁与中文业务描述仍在。
+        for document in (text, policy, presentation, verification):
+            self.assertIn("diagram-conventions", document)
+        self.assertIn("never lifelines here", text)
+        self.assertIn("physical tables/views/collections and other\nstorage boundaries are never lifelines here", text)
+        self.assertIn("Chinese business description", text)
+        self.assertIn("中文业务描述", policy)
+        self.assertIn("`storage`、`executor` 或代码构件不是生命线", presentation)
+        self.assertIn("`storage`、`executor` 及其他执行单元、代码构件不是生命线", verification)
+
+        prompt = yaml.safe_load((skill / "agents/openai.yaml").read_text(encoding="utf-8"))["interface"]["default_prompt"]
+        self.assertIn("one boundary is one lifeline", prompt)
+        self.assertIn("does not allow storage or executor lifelines", prompt)
+        self.assertNotIn("executor cannot be a lifeline", prompt)
+
     def test_all_skill_diagram_examples_pass_the_runtime_gate(self) -> None:
         from toolkit.core.sequence import validate_sequence
 
@@ -390,6 +487,25 @@ class SkillContractTests(unittest.TestCase):
                         self.assertIn("--run-id <run-id>", command)
             self.assertEqual(2, sum(line.startswith("devflow biz-flow verify ") for line in commands))
 
+    def test_biz_flow_business_project_mode_uses_docs_biz_flow_without_service_subdirectory(self) -> None:
+        skill = SKILLS / "biz-flow-doc-generator"
+        text = (skill / "SKILL.md").read_text(encoding="utf-8")
+        prompt = yaml.safe_load((skill / "agents" / "openai.yaml").read_text(encoding="utf-8"))["interface"]["default_prompt"]
+        versions = (skill / "references" / "version-management.md").read_text(encoding="utf-8")
+        verification = (skill / "references" / "verification.md").read_text(encoding="utf-8")
+        for document in (text, prompt):
+            self.assertIn("--project <业务项目根>", document)
+            self.assertIn("docs/biz-flow/", document)
+            # 业务项目模式不传 --service，且 QA 工作区的服务级文档根仍然保留。
+            self.assertIn("--service", document)
+            self.assertIn("docs/biz-flow/<service_id>/", document)
+        self.assertIn("omit `--service`", text)
+        self.assertIn("omit --service", prompt)
+        self.assertIn("service-name subdirectory", text)
+        self.assertIn("service-name subdirectory", prompt)
+        for document in (versions, verification):
+            self.assertIn("不传 `--service`", document)
+        self.assertIn("docs/biz-flow/<service_id>/", versions)
     @staticmethod
     def _frontmatter(path: Path) -> dict[str, str]:
         lines = path.read_text(encoding="utf-8").splitlines()

@@ -138,6 +138,26 @@ class ControlNode:
 
 
 @dataclass(frozen=True, slots=True)
+class BoundaryDeclaration:
+    """宿主给出的生命线边界声明：别名、边界类别、身份与同一范围的证据。"""
+
+    alias: str
+    role: str
+    identity: str
+    evidence_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MessageResource:
+    """资源型边界上一条消息实际寻址的具体资源、描述、动作与证据。"""
+
+    resource_id: str
+    description: str
+    action: str
+    evidence_ids: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class FlowStep:
     step_id: str
     context_id: str
@@ -151,6 +171,8 @@ class FlowStep:
     completion: str = "not_observed"
     sender_role: str = "service"
     receiver_role: str = "service"
+    sender_resource: MessageResource | None = None
+    receiver_resource: MessageResource | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,6 +248,7 @@ class ScopeAnalysis:
     sequence: SequenceBlock
     ordering: tuple[SourceOrder, ...] = ()
     control_flow: tuple[ControlFlowEdge, ...] = ()
+    boundaries: tuple[BoundaryDeclaration, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -263,6 +286,8 @@ class ProposedStep:
     source_ids: tuple[str, ...] = ()
     sender_role: str = "service"
     receiver_role: str = "service"
+    sender_resource: MessageResource | None = None
+    receiver_resource: MessageResource | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -292,6 +317,7 @@ class SemanticAnnotations:
     excluded_segments: tuple[tuple[str, str], ...]
     proposed_controls: tuple[ProposedControl, ...] = ()
     proposed_sequence: SequenceBlock | None = None
+    proposed_boundaries: tuple[BoundaryDeclaration, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -477,7 +503,6 @@ class ArtifactDigest:
 
 @dataclass(frozen=True, slots=True)
 class WorkspaceGuard:
-    source_worktree_fingerprint: str
     assets: tuple[ArtifactDigest, ...]
     baseline_digest: str
 
@@ -505,6 +530,8 @@ class RunManifest:
     input_hash: str = ""
     selected_segment_ids: tuple[str, ...] = ()
     delivery_type: str = "sequence-diagram"
+    # discover 冻结的完整提交 SHA；后续复核只读该提交，不跟随 HEAD。
+    source_commit: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -527,6 +554,8 @@ class AcceptedBaseline:
     skill: str = "sequence-diagram-generator"
     skill_version: str = SKILL_VERSION
     artifact_root: str = "docs/sequence-diagram"
+    # 新验收把冻结业务语义的摘要绑定到该版本；历史版本缺省不代表已证明完整。
+    semantic_baseline_digest: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -722,6 +751,32 @@ class NativeGeometryReport:
     text_overlaps: int = 0
     clipped_text: int = 0
     small_text: int = 0
+    # 以下为新增专项证据；历史回执缺字段时保持未记录，不能据此宣称验收通过。
+    control_text_geometry: str = "not_recorded"
+    control_text_problems: tuple[str, ...] = ()
+    frame_scope: str = "not_recorded"
+    frame_scope_problems: tuple[str, ...] = ()
+    resource_wrap: str = "not_recorded"
+    resource_wrap_problems: tuple[str, ...] = ()
+    semantic_baseline_digest: str = ""
+    semantic_preserved: str = "not_recorded"
+    semantic_problems: tuple[str, ...] = ()
+    converter_defects: tuple[str, ...] = ()
+    platform_normalizations: tuple[str, ...] = ()
+    measurement_basis: str = ""
+
+
+def _geometry_permissions(report):
+    """只有绑定版本的新几何报告才能帮助恢复完成位；历史缺项不默认通过。"""
+    return bool(
+        report.status == "passed" and report.measurement_basis
+        and report.control_text_geometry == "passed" and report.frame_scope == "passed"
+        and report.resource_wrap == "passed" and report.semantic_preserved == "passed"
+        and report.semantic_baseline_digest
+        and not (report.text_crossings or report.text_overlaps or report.clipped_text or report.small_text
+                 or report.control_text_problems or report.frame_scope_problems
+                 or report.resource_wrap_problems or report.semantic_problems
+                 or report.converter_defects))
 
 
 @dataclass(frozen=True, slots=True)
@@ -740,6 +795,14 @@ class BoardExport:
     comparison_reference: str
     local_geometry_report: NativeGeometryReport | None = None
     online_geometry_report: NativeGeometryReport | None = None
+
+    def __post_init__(self):
+        if not (_geometry_permissions(self.local_geometry_report)
+                and _geometry_permissions(self.online_geometry_report)
+                and self.local_geometry_report.semantic_baseline_digest
+                == self.online_geometry_report.semantic_baseline_digest):
+            # 仅清理旧回执的完成位，保留原始字段供审计；重新测量写入后再恢复。
+            object.__setattr__(self, "visual_review_passed", False)
 
 
 @dataclass(frozen=True, slots=True)
@@ -764,6 +827,11 @@ class PublicationManifest:
     publication_method: str = ""
     type_change_selection: str = ""
     delivery_report: DeliveryReport | None = None
+    semantic_baseline_digest: str = ""
+    semantic_preserved: str = "not_recorded"
+    frame_scope: str = "not_recorded"
+    resource_wrap: str = "not_recorded"
+    converter_defects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -786,6 +854,11 @@ class PublicationReceipt:
     delivery_type: str = "sequence-diagram"
     publication_method: str = ""
     observed_delivery_type: str = ""
+    semantic_baseline_digest: str = ""
+    semantic_preserved: str = "not_recorded"
+    frame_scope: str = "not_recorded"
+    resource_wrap: str = "not_recorded"
+    converter_defects: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -824,3 +897,32 @@ class DeliveryReport:
     original_goal_complete: bool
     independent_delivery_accepted: bool
     blockers: tuple[str, ...]
+    semantic_baseline_digest: str = ""
+    semantic_preserved: str = "not_recorded"
+    frame_scope: str = "not_recorded"
+    resource_wrap: str = "not_recorded"
+    online_text_geometry: str = "not_recorded"
+    converter_defects: tuple[str, ...] = ()
+    platform_normalizations: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        # 历史 JSON 即使保存了旧的通过位，也不因升级运行时自动获得新基线或专项证据。
+        # 独立授权的替代交付只检查自身类型需要的专项；原图仍保持未完成。
+        is_sequence = "sequence-diagram" in (self.selected_delivery_type, self.delivered_delivery_type)
+        sequence_evidence = (not is_sequence or (
+            self.frame_scope == "passed" and self.resource_wrap == "passed"
+            and self.online_text_geometry == "passed"))
+        if (self.semantic_preserved != "passed" or not self.semantic_baseline_digest
+                or not sequence_evidence or self.converter_defects):
+            object.__setattr__(self, "online_accepted", False)
+            object.__setattr__(self, "original_goal_complete", False)
+            object.__setattr__(self, "independent_delivery_accepted", False)
+
+
+def semantic_report_status(digest, preserved):
+    """报告语义保持的唯一口径：有冻结摘要且比较通过才是 passed。"""
+    if preserved == "passed" and isinstance(digest, str) and digest.strip():
+        return "passed"
+    if preserved == "failed":
+        return "failed"
+    return "not_recorded"

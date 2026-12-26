@@ -75,16 +75,21 @@ class ArchitectureWorkflow:
             scratch.rmdir()
 
     def _recheck(self, context, manifest, *, check_assets=True):
-        snapshot = self.scanner.snapshot(context)
+        if not manifest.source_commit:
+            raise DevflowError("GATE_FAILED", "frozen source commit is missing; start a new discover", ExitCode.GATE_FAILED)
+        # 后续阶段只复核 discover 时冻结的提交，不读取当前 HEAD 或工作树。
+        snapshot = self.scanner.snapshot(context, commit=manifest.source_commit)
+        if snapshot.git_commit.lower() != manifest.source_commit.lower():
+            raise DevflowError("GATE_FAILED", "frozen source commit is unavailable or changed; start a new discover", ExitCode.GATE_FAILED)
         if manifest.source_fingerprint != snapshot.fingerprint:
-            raise DevflowError("GATE_FAILED", "committed source snapshot changed; start a new discover", ExitCode.GATE_FAILED)
+            raise DevflowError("GATE_FAILED", "frozen committed source snapshot changed; start a new discover", ExitCode.GATE_FAILED)
         if manifest.state in {RunState.PREPARED, RunState.COLLECTED, RunState.VERIFIED}:
             guard = self.repository.read_artifact(context, manifest.run_id, "workspace-guard.json", WorkspaceGuard)
             current = self._workspace_guard(context)
             if guard.baseline_digest != current.baseline_digest:
                 raise DevflowError("GATE_FAILED", "parent baseline advanced since prepare", ExitCode.GATE_FAILED)
-            if guard.source_worktree_fingerprint != current.source_worktree_fingerprint or (check_assets and guard.assets != current.assets):
-                raise DevflowError("GATE_FAILED", "read-only workspace or protected business assets changed (user file or edited asset); preserve changes and start a new run", ExitCode.GATE_FAILED)
+            if check_assets and guard.assets != current.assets:
+                raise DevflowError("GATE_FAILED", "protected business assets changed (user file or edited asset); preserve changes and start a new run", ExitCode.GATE_FAILED)
         return snapshot
 
     def _workspace_guard(self, context):
@@ -96,7 +101,7 @@ class ArchitectureWorkflow:
                     raise DevflowError("GATE_FAILED", "protected asset alias is not permitted", ExitCode.GATE_FAILED)
                 if resolved.is_file():
                     assets.append(ArtifactDigest(path.relative_to(context.project).as_posix(), bytes_digest(resolved.read_bytes())))
-        return WorkspaceGuard(self.scanner.snapshot(context, committed=False).fingerprint, tuple(assets), digest(self.committer.baseline(context)))
+        return WorkspaceGuard(tuple(assets), digest(self.committer.baseline(context)))
 
     def init(self, request):
         context = request.project
@@ -125,7 +130,7 @@ class ArchitectureWorkflow:
             run_id = self.repository.new_id()
             manifest = RunManifest(run_id, context.identity, str(context.project), request.intent, "", "", RunState.DISCOVERED,
                                    __version__, SKILL_VERSION, SCHEMA_VERSION, snapshot.fingerprint, digest(baseline),
-                                   declared, (), (), now())
+                                   declared, (), (), now(), source_commit=snapshot.git_commit)
             self.repository.create(context, manifest)
             manifest = self.repository.record(context, manifest, "source-snapshot.json", snapshot)
             self.repository.save(context, manifest)
@@ -151,7 +156,7 @@ class ArchitectureWorkflow:
                                execution_approval=request.execution_approval, expected_baseline_digest=digest(self.committer.baseline(context)), state=RunState.PREPARED)
             handoff_root = self.repository.artifact_path(context, request.run_id, "handoff")
             package = self.handoff.prepare(manifest, entries, source_fingerprint=snapshot.fingerprint,
-                                           source_commit=snapshot.git_commit, handoff_root=str(handoff_root))
+                                           source_commit=manifest.source_commit, handoff_root=str(handoff_root))
             for name, value in (("task-package.json", package), ("workspace-guard.json", self._workspace_guard(context))):
                 manifest = self.repository.record(context, manifest, name, value)
             self.repository.save(context, manifest)

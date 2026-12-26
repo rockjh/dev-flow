@@ -120,7 +120,7 @@ binding 的 classification 只接受下表字面值，其余字段由相应源�
 
 CLI 从相同提交重新验证并重建，事实变化才创建 B；A 标记 superseded，B 记录 supersedes_run_id，原包不改。同源与分类未变时不再请求分类或执行方式授权，但必须真实重新执行 B 的全部任务。旧结果与回执不能完成 B：事实被重建即属于“可达源码内容与已验收基线不一致”的退化情形，不在增量复用范围内。重复目标或无变化停止重开。check、每次 verify 和 accept 都核验绑定提交的基础事实、已保存补证、最终事实、结果和文档摘要。同 target/fingerprint/adapter 的基础事实可复用带校验摘要的缓存；有补证时仍逐批验证并重放适配器。不能把旧清单和代理事实取并集。
 
-关键未决只定位受影响入口；collect 对运行范围实行全覆盖和一次写入，范围内任一入口失败不生成该运行的最终文档，也不推进基线。可用 module 范围准备独立运行；局部验收不能推进整个项目的基线。新任务包的入口按 analysis-policy.md 的“分层过滤后的增量复用”逐一判定：满足前提的入口可沿用上次已验收的分析结果，其余入口重新分析；check、两次 verify 和 accept 仍对最终文档完整执行。同一包可用 prepare --resume 复用校验通过的结果、原始回执及独立复核，缺复核时完成待复核项，仅重派待分析入口，最终 collect 必须提交完整范围。任务包绑定 version_input_hash，分析期间修改版本锁会拒绝；accept 写入合法基线后保存 accepted_version_hash，后续 check/verify 仍独立核验。报告阶段一疑点、阶段二 gaps、待验证请求、交互覆盖与复核、复用与重新分析的入口数及依据、最终验证结果及实际渲染范围。当前 6.11.0 运行时尚未实现跨包复用，`comparison.reuse` 为 `none` 时全部入口重新分析。
+关键未决只定位受影响入口；collect 对运行范围实行全覆盖和一次写入，范围内任一入口失败不生成该运行的最终文档，也不推进基线。可用 module 范围准备独立运行；局部验收不能推进整个项目的基线。新任务包的入口按 analysis-policy.md 的增量顺序判定：先用 review-changes 与 comparison.impact 确认影响范围，对 undetermined/范围外变化读取实际 diff 做影响判定；只有确认无影响且全部受控沿用前提满足的入口才可在当前任务核对绑定后沿用上次已验收分析，其余入口重新分析；check、两次 verify 和 accept 仍对最终文档完整执行。同一包可用 prepare --resume 复用校验通过的结果、原始回执及独立复核，缺复核时完成待复核项，仅重派待分析入口，最终 collect 必须提交完整范围。任务包绑定 version_input_hash，分析期间修改版本锁会拒绝；accept 写入合法基线后保存 accepted_version_hash，后续 check/verify 仍独立核验。报告阶段一疑点、阶段二 gaps、待验证请求、交互覆盖与复核、按影响沿用与重新分析的入口数及依据、最终验证结果及实际渲染范围。当前 6.11.0 的 CLI 不自动复用，`comparison.reuse` 为 `none`，每个入口仍需当前 run 的新结果、新回执和独立复核。
 
 空控制分支仍保留真实条件和终止结果。内嵌 Mermaid 生成后使用 biz-flow 的 `check` 和 `verify` 检查全量渲染及几何报告。缺少可用渲染器、缺图或几何失败都暂停发布，并按阅读层指引定位模块和图。见 [presentation.md](presentation.md)。
 

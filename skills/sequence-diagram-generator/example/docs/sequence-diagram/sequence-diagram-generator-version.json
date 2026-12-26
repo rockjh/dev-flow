@@ -8,7 +8,7 @@
   "generated_assets": [],
   "source_commit": "",
   "skill": "sequence-diagram-generator",
-  "skill_version": "5.9.0",
+  "skill_version": "6.2.0",
   "artifact_root": "docs/sequence-diagram",
   "generated_root": "docs/sequence-diagram"
 }

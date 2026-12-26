@@ -24,7 +24,7 @@ description: 根据已验收的业务设计、离线 OpenAPI 和固定提交，�
 
 使用已安装的 `devflow python-api <命令> --project <独立测试项目>`，核对 `--help` 和 `devflow schema`。业务仓只读，正式资产限定在独立测试仓 `docs/biz-flow/` 和 `qa/`，交接用 CLI 返回的 `~/.local/state/devflow/` 工件。工具能力缺失、仓库重叠、授权不足或门禁失败时停止相关操作。
 
-- 冻结已提交的 `qa/conf/config.yaml`、同一固定 SHA 的全仓 biz-flow 验收和 QA 已提交的 OpenAPI。生成或补齐前用只读 `version-check`，遵循[版本与归属](references/version-management.md)、[上游交接](references/integration-policy.md)、[离线协议](references/offline-swagger.md)和[增量发布](references/incremental-generation.md)。`generate --prepare` 自动续做未查证范围，显式 `--revisit-pending` 可重开已查证未决事项。
+- 冻结已提交的 `qa/conf/config.yaml`、同一固定 SHA 的全仓 biz-flow 验收和 QA 已提交的 OpenAPI。生成或补齐前先做增量预检：用只读 `version-check` 读取 `changed_files`、`affected_scenarios`、`affected_custom`，再 `generate --prepare` 读取 `changed_modules`、`skipped_modules`、`changed_endpoint_ids` 等实际影响；只对变更模块、受影响场景和待复核项展开具体分析，未变模块沿用已封印结果，不重新全量扫描。`version-check` 的文件清单是原始 diff，最终影响以模块指纹结果为准，基线或 diff 不可用时不猜影响、不跳过。遵循[版本与归属](references/version-management.md)、[上游交接](references/integration-policy.md)、[离线协议](references/offline-swagger.md)和[增量发布](references/incremental-generation.md)。`generate --prepare` 自动续做未查证范围，显式 `--revisit-pending` 可重开已查证未决事项。
 - 没有 `qa/conf/config.yaml` 映射的单仓测试项目：`init --project <项目> --service <服务> --source-root <业务仓>` 不写工作区映射，只固定业务仓 HEAD（完整 SHA）并写版本文件。工作区首次登记用 `init --workspace`；已提交的新版映射会自动沿用工作区模式。业务仓库的完整提交 SHA 是唯一源码版本，任何本地存在的提交对象都可作为目标，不按分支或历史模式选源码；未给 `--target` 时只取业务仓当前 `HEAD` 一次并冻结。上游只读 pin 提交 D 中已提交的 `docs/biz-flow/` 和锁（同一固定提交的六项门禁、layout、完整全仓验收）；`generate --openapi <业务仓相对路径>` 从 D 的固定快照取协议，`--target <服务>=D` 更新 pin。单仓无 QA OpenAPI 路径，workspace 仍拒绝 `--openapi`；详见[版本管理](references/version-management.md)和[上游交接](references/integration-policy.md)。
 - 在 `candidate_project` 冻结归属。按[业务包委派](references/parallel-generation.md)和[场景 owner](references/native-scenario-owners.md)交接。独立包达到两个时默认原生委派，按宿主槽位使用最多 10 个子代理（主 Agent 不计入）。owner 独占整包（含唯一 `data.json`）、脚本、文档和真实回执；主 Agent 复核证据、实际影响和所有权，管理共享资产、索引及锁。修改入参走候选复核和重新绑定；包、数据与脚本摘要必须一致。串行接管须明确授权。先静态检查 API、冻结可复用操作，再按[端到端工作流](references/e2e-workflow.md)审核跨包场景，经候选 `check` 后依授权 `publish-update`。
 - 按[工件规则](references/qa-artifact-policy.md)一业务包一份 Markdown，关联中文脚本、用例、数据和图。依赖和恢复按需查阅[项目 Mock](references/mock-controls.md)、[控制面](references/discovery-and-control-policy.md)、[数据准备](references/fixture-policy.md)及[数据库](references/database-access.md)。生成、修改或验证时序图前必读本地[公共图规范](references/diagram-conventions.md)，渲染后运行 `scripts/verify-layout.mjs`，门禁失败停止交付。
@@ -46,3 +46,5 @@ description: 根据已验收的业务设计、离线 OpenAPI 和固定提交，�
 ## Git 已提交快照门禁
 
 证据只读按版本规则冻结的已提交快照。暂存、未提交及未跟踪内容只作诊断。基线缺失或不可解析时停止。成功后清理仅供过程使用的临时工件，保留有归属的资产、锁、权威报告和恢复证据。
+
+业务源码仓的目标提交在 `generate` 或候选开始时冻结为完整 SHA；执行期间业务仓再有新提交，不改变在途候选或目标，也不使候选失效，发布仍写冻结的 SHA，这些新提交由下一次 `version-check` 或 `generate` 作为新目标（新候选、新基线）处理。测试仓（QA 仓）的已提交 `HEAD`、映射和输入绑定仍按现有规则复核，不适用业务源码目标的冻结规则。

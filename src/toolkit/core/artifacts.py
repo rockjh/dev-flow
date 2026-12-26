@@ -16,8 +16,8 @@ from .redaction import redact
 
 SKILL_VERSION = "1.0.0"
 DOMAIN_SKILL_VERSIONS = {"biz-flow": "6.11.0"}
-DOMAIN_SKILL_VERSIONS["sequence-diagram-generator"] = "5.9.0"
-DOMAIN_SKILL_VERSIONS["architecture-diagram-generator"] = "1.1.0"
+DOMAIN_SKILL_VERSIONS["sequence-diagram-generator"] = "6.2.0"
+DOMAIN_SKILL_VERSIONS["architecture-diagram-generator"] = "2.0.0"
 DOMAIN_SKILL_VERSIONS["python-api"] = "2.2.0"
 VERSION_FILES = {
     "biz-flow": "docs/biz-flow/biz-flow-doc-generator-version.json",

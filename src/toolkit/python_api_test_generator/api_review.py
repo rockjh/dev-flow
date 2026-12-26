@@ -16,7 +16,7 @@ from .api_generation import (
     _business_data, _check_module, _design_path, _design_request_blockers, _json, _path, _publish, _read, _sha, _state,
     _state_files, _yaml, check_api,
 )
-from .api_render import case_function, package_id, render_case, render_endpoint_diagram, test_footer, test_header
+from .api_render import case_function, load_diagram_data_sources, package_id, render_case, render_endpoint_diagram, test_footer, test_header
 
 
 def _sealed(root, state, filename):
@@ -237,7 +237,7 @@ def _plan(root, state, service, module):
     for endpoint_id, runnable in runnable_by_endpoint.items():
         endpoint = endpoints[endpoint_id]
         artifacts[endpoint["python"]["diagram_file"]] = render_endpoint_diagram(
-            service, endpoint, runnable).encode("utf-8")
+            service, endpoint, runnable, data_sources=load_diagram_data_sources(root)).encode("utf-8")
     approved = detail.get("data_reviews", {})
     for file in {item["file"] for item in approved.values()}:
         payload = _path(root, file).read_bytes()

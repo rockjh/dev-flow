@@ -13,7 +13,8 @@ from ..core.errors import DevflowError, ExitCode
 from .documents import _ordered_participants
 from .models import (BoardConnector, BoardNode, CommitJournal, ControlFlowEdge, ControlNode, DiagramPosition, DocumentBundle, DomainCommandResult, ExternalOperation, FlowModel, FlowStep, NativeBoardBundle,
                      NativeBoardScene, NativeNodeStyle, PublicationManifest, PublicationReceipt, ReferenceBundle, RuleResult, RunState,
-                     SemanticAnnotations, SequenceArm, SequenceBlock, SequenceStep, ValidationReport)
+                     SemanticAnnotations, SequenceArm, SequenceBlock, SequenceStep, ValidationReport,
+                     semantic_report_status)
 from .repository import bytes_digest, confined, digest, from_dict, stable_id, to_dict
 from .delivery import (NATIVE_CARDS, SEQUENCE, STATUS_FAILED, STATUS_NOT_RUN, STATUS_PASSED,
                        delivery_report, geometry_evidence_problems, native_delivery_type,
@@ -173,7 +174,10 @@ class FeishuLayoutBuilder:
         if annotations.proposed_steps:
             requirements = {r.requirement_id: r for r in annotations.requirements}
             steps = tuple(FlowStep(p.step_id, "requirement-plan", "proposed", p.sender, p.receiver, p.label + " [需求方案]", "",
-                                  tuple(segment for rid in p.requirement_ids for segment in requirements[rid].segment_ids)) for p in annotations.proposed_steps)
+                                  tuple(segment for rid in p.requirement_ids for segment in requirements[rid].segment_ids),
+                                  sender_role=p.sender_role, receiver_role=p.receiver_role,
+                                  sender_resource=p.sender_resource, receiver_resource=p.receiver_resource)
+                          for p in annotations.proposed_steps)
             tree = annotations.proposed_sequence or SequenceBlock(stable_id("B", "proposal", tuple(p.step_id for p in steps)), "sequence", "需求方案",
                                                                   (SequenceArm("", "", tuple(SequenceStep(p.step_id) for p in steps)),))
             controls = tuple(ControlNode(c.control_id, c.kind, "", c.exit_ids, (), c.exit_ids, c.condition, stable_id("B", c.control_id, "merge"), "",
@@ -572,7 +576,11 @@ class FeishuPublisher:
                 or (receipt.publication_id, receipt.accepted_digest, receipt.target, receipt.write_scope, receipt.layout_digest, receipt.objects) !=
                    (previous.publication_id, previous.accepted_digest, previous.target, previous.write_scope, previous.layout_digest, previous.objects)):
                 raise DevflowError("GATE_FAILED", "previous publication is not bound to the accepted parent", ExitCode.GATE_FAILED)
-            if not self.validator.validate(previous.reference, receipt, layout).passed or previous.delivery_report is None or not previous.delivery_report.online_accepted:
+            if (not self.validator.validate(previous.reference, receipt, layout).passed
+                    or previous.delivery_report is None or not previous.delivery_report.online_accepted
+                    or not previous.semantic_baseline_digest
+                    or previous.semantic_baseline_digest != parent.semantic_baseline_digest
+                    or not previous.delivery_report.semantic_preserved == "passed"):
                 raise DevflowError("GATE_FAILED", "previous remote ownership evidence has changed", ExitCode.GATE_FAILED)
             return previous, receipt
         return None
@@ -603,11 +611,23 @@ class FeishuPublisher:
         model = self.repository.read_artifact(request.project, request.run_id, "flow-model.json", FlowModel)
         annotations = self.repository.read_artifact(request.project, request.run_id, "annotations.json", SemanticAnnotations)
         layout = self.builder.build(model, reference, annotations, baseline.verified_digest)
+        baseline_file = self.repository.artifact_path(request.project, request.run_id, "semantic-baseline.json")
+        try:
+            frozen = json.loads(baseline_file.read_text(encoding="utf-8")) if baseline_file.is_file() else {}
+        except (OSError, ValueError):
+            frozen = {}
+        if not baseline.semantic_baseline_digest or not isinstance(frozen, dict) or (
+                frozen.get("digest", "")) != baseline.semantic_baseline_digest:
+            raise DevflowError("GATE_FAILED", "新发布缺少已验收运行绑定的冻结语义基线；停止交付", ExitCode.GATE_FAILED)
         initial = delivery_report(original_delivery_type=original, delivery_type=selected,
                                   delivered_delivery_type="", type_change_selection=type_authorization,
                                   local_status={"structure": "passed", "render": "not_run", "geometry": "not_run"},
                                   online_structure="not_run", online_geometry="not_run",
-                                  blockers=("线上结构与几何证据尚未提供",))
+                                  blockers=("线上结构与几何证据尚未提供",),
+                                  semantic_baseline_digest=baseline.semantic_baseline_digest,
+                                  semantic_preserved=STATUS_PASSED,
+                                  frame_scope=STATUS_NOT_RUN, resource_wrap=STATUS_NOT_RUN,
+                                  online_text_geometry=STATUS_NOT_RUN)
         identity = digest((baseline.verified_digest, request.target, request.write_scope, digest(reference), original, selected, method))
         path = self._path(request.project, request.run_id, "manifest.json")
         if path.exists():
@@ -622,6 +642,9 @@ class FeishuPublisher:
         if previous and previous[0].publication_id == identity and previous[0].layout_digest == digest(layout):
             if previous[0].delivery_report is None or not previous[0].delivery_report.online_accepted:
                 raise DevflowError("GATE_FAILED", "前一次发布不能作为已验收结果复用", ExitCode.GATE_FAILED)
+            if not previous[0].semantic_baseline_digest or (
+                    previous[0].semantic_baseline_digest != baseline.semantic_baseline_digest):
+                raise DevflowError("GATE_FAILED", "前一次发布未绑定当前已验收语义基线，不能复用", ExitCode.GATE_FAILED)
             inherited = replace(previous[0], run_id=request.run_id)
             self.repository.write_artifact(request.project, request.run_id, "publication/layout.json", layout)
             self.repository.write_artifact(request.project, request.run_id, "publication/receipt.json", previous[1])
@@ -634,7 +657,8 @@ class FeishuPublisher:
         publication = PublicationManifest(identity, request.run_id, baseline.verified_digest, request.target, request.write_scope,
             request.execution_approval, reference, digest(layout), "prepared", (), "", (),
             previous[0].publication_id if previous else "", previous[1].remote_after_digest if previous else "",
-            previous[0].objects if previous else (), original, selected, method, type_authorization, initial)
+            previous[0].objects if previous else (), original, selected, method, type_authorization, initial,
+            baseline.semantic_baseline_digest, STATUS_PASSED, STATUS_NOT_RUN, STATUS_NOT_RUN, ())
         self.repository.write_artifact(request.project, request.run_id, "publication/layout.json", layout)
         for index, scene in enumerate(layout.scenes):
             self.repository.write_artifact(request.project, request.run_id, f"publication/scene-{index}.dsl.json", self.builder.dsl(scene))
@@ -663,6 +687,11 @@ class FeishuPublisher:
             raise DevflowError("INVALID_ARGUMENT", "publish collect requires --receipt", ExitCode.ARGUMENT)
         receipt = from_dict(PublicationReceipt, json.loads(_read(request.receipt_path)))
         self._validate_delivery_binding(publication, receipt)
+        if publication.semantic_baseline_digest and (receipt.semantic_baseline_digest
+                and receipt.semantic_baseline_digest != publication.semantic_baseline_digest):
+            raise DevflowError("GATE_FAILED", "回执绑定的语义基线摘要与写前冻结基线不一致", ExitCode.GATE_FAILED)
+        if publication.semantic_baseline_digest and receipt.semantic_baseline_digest != publication.semantic_baseline_digest:
+            raise DevflowError("GATE_FAILED", "回执缺少冻结语义基线摘要，不能继承写前声明", ExitCode.GATE_FAILED)
         if publication.state == "failed":
             raise DevflowError("GATE_FAILED", "线上验收已失败；该发布路径停止，不能靠重交成功回执改写原目标状态", ExitCode.GATE_FAILED)
         if not active_baseline:
@@ -710,6 +739,51 @@ class FeishuPublisher:
         self.repository.write_artifact(request.project, request.run_id, "publication/receipt.json", receipt)
         report = self.validator.validate(publication.reference, receipt, layout)
         self.repository.write_artifact(request.project, request.run_id, "publication/validation.json", report)
+        # 原生排版发布协议不能继承旧的单一 accepted；新回执须绑定冻结语义基线摘要。
+        baseline_path = self.repository.artifact_path(request.project, request.run_id, "semantic-baseline.json")
+        frozen_baseline = {}
+        if baseline_path.is_file():
+            try:
+                frozen_baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                frozen_baseline = {}
+        frozen_digest = publication.semantic_baseline_digest or (
+            frozen_baseline.get("digest", "") if isinstance(frozen_baseline, dict) else "")
+        semantic_problems = []
+        if not frozen_digest or not isinstance(frozen_baseline, dict) or frozen_baseline.get("digest") != frozen_digest:
+            semantic_problems.append("缺少绑定的冻结语义基线摘要")
+        else:
+            try:
+                # 只有真正有冻结模型时才能证明模型侧语义保持；无模型时不能自动继承。
+                model_path = self.repository.artifact_path(request.project, request.run_id, "flow-model.json")
+                ann_path = self.repository.artifact_path(request.project, request.run_id, "annotations.json")
+                bundle_path = self.repository.artifact_path(request.project, request.run_id, "document-bundle.json")
+                from .semantic_baseline import semantic_baseline_problems
+                if model_path.is_file() and ann_path.is_file() and bundle_path.is_file():
+                    model = self.repository.read_artifact(request.project, request.run_id, "flow-model.json", FlowModel)
+                    annotations = self.repository.read_artifact(request.project, request.run_id, "annotations.json", SemanticAnnotations)
+                    bundle = self.repository.read_artifact(request.project, request.run_id, "document-bundle.json", DocumentBundle)
+                    manifest = self.repository.load(request.project, request.run_id)
+                    candidate = build_semantic_baseline(model, annotations, manifest.intent, bundle.requirement_report)
+                    semantic_problems.extend(semantic_baseline_problems(frozen_baseline, candidate)[:20])
+                else:
+                    semantic_problems.append("缺少冻结模型、注解或文档包，不能证明语义基线保持")
+            except Exception as exc:
+                semantic_problems.append(f"语义基线无法复核：{exc}")
+        semantic_preserved = STATUS_PASSED if not semantic_problems else STATUS_FAILED
+        if not frozen_digest:
+            semantic_preserved = STATUS_UNKNOWN
+        semantic_preserved = semantic_report_status(frozen_digest, semantic_preserved)
+        frame_values = [item.online_geometry_report.frame_scope for item in receipt.exports
+                        if item.online_geometry_report is not None]
+        resource_values = [item.resource_wrap for item in receipt.exports
+                           if item.online_geometry_report is not None]
+        frame_scope = STATUS_PASSED if frame_values and all(value == STATUS_PASSED for value in frame_values) else STATUS_FAILED
+        resource_wrap = STATUS_PASSED if resource_values and all(value == STATUS_PASSED for value in resource_values) else STATUS_FAILED
+        converter_defects = tuple(dict.fromkeys(
+            problem for item in receipt.exports
+            for report_value in (item.online_geometry_report, item.local_geometry_report)
+            if report_value is not None for problem in report_value.converter_defects))
         actual_type = publication.delivery_type
         if receipt.observed_delivery_type and receipt.observed_delivery_type != publication.delivery_type:
             actual_type = receipt.observed_delivery_type
@@ -728,6 +802,10 @@ class FeishuPublisher:
                 item.online_geometry_report, target=publication.target, scene_id=item.scene_id,
                 preview_path=item.remote_preview_path, preview_digest=item.remote_preview_digest,
                 placement_digest=bytes_digest(_read(item.remote_native_path))))
+            for field in ("control_text_problems", "frame_scope_problems", "resource_wrap_problems",
+                          "semantic_problems"):
+                if item.online_geometry_report is not None:
+                    geometry_problems.extend(getattr(item.online_geometry_report, field))
         if not receipt.exports:
             geometry_problems.append("缺少本目标导出及几何报告")
         validated = receipt.status == "verified" and report.passed
@@ -757,8 +835,40 @@ class FeishuPublisher:
             type_change_selection=receipt.type_change_selection,
             local_status=local_status,
             online_structure=online_structure,
-            online_geometry=online_geometry, blockers=tuple(geometry_problems[:10]))
-        updated = replace(updated, delivery_report=final)
+            online_geometry=online_geometry, blockers=tuple(geometry_problems[:10]),
+            semantic_baseline_digest=frozen_digest, semantic_preserved=semantic_preserved,
+            frame_scope=frame_scope, resource_wrap=resource_wrap,
+            online_text_geometry="passed" if online_geometry == STATUS_PASSED else (
+                "failed" if online_geometry == STATUS_FAILED else STATUS_NOT_RUN),
+            converter_defects=converter_defects,
+            platform_normalizations=tuple(dict.fromkeys(
+                note for item in receipt.exports for report_value in (item.online_geometry_report, item.local_geometry_report)
+                if report_value is not None for note in report_value.platform_normalizations)))
+        if semantic_problems:
+            final = replace(final, semantic_preserved=STATUS_FAILED,
+                            blockers=tuple(dict.fromkeys((*final.blockers, *semantic_problems[:20]))),
+                            online_accepted=False, original_goal_complete=False,
+                            independent_delivery_accepted=False)
+        if converter_defects:
+            final = replace(final, online_accepted=False, original_goal_complete=False,
+                            independent_delivery_accepted=False)
+        if not geometry_problems and validated and online_geometry == STATUS_PASSED:
+            # 几何报告带专项目志时，real text geometry 不是零碰撞的别名。
+            text_states = [item.online_geometry_report.control_text_geometry
+                           for item in receipt.exports if item.online_geometry_report is not None]
+            if not text_states or any(value != STATUS_PASSED for value in text_states):
+                final = replace(final, online_text_geometry=STATUS_FAILED,
+                                online_geometry=STATUS_FAILED, online_accepted=False,
+                                original_goal_complete=False, independent_delivery_accepted=False)
+        if not geometry_problems and frame_scope != STATUS_PASSED:
+            geometry_problems.extend(["控制框业务范围缺少已绑定专项证据"])
+            online_geometry = STATUS_FAILED
+        if not geometry_problems and resource_wrap != STATUS_PASSED:
+            geometry_problems.extend(["资源折行缺少已绑定专项证据"])
+            online_geometry = STATUS_FAILED
+        updated = replace(updated, delivery_report=final, semantic_baseline_digest=frozen_digest,
+                          semantic_preserved=semantic_preserved, frame_scope=frame_scope,
+                          resource_wrap=resource_wrap, converter_defects=converter_defects)
         if final.online_accepted:
             updated = replace(updated, state="verified")
         elif receipt.status != "written":

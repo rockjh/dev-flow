@@ -1,8 +1,17 @@
 # 候选生成、增量和发布
 
+## 先查增量，再判影响，最后定向分析
+
+每次生成或更新都按下面的顺序，不得从全量扫描重新开始：
+
+1. 固定上次测试绑定的业务提交与本次目标提交，先只读运行 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]`。先读每个服务的 `changed_files`（上次记录到目标的实际 Git 文件差异）、`affected_scenarios`、`affected_custom` 和 `next_action`，形成文件级变更范围。查询不写候选、不改版本锁。
+2. 运行 `generate --prepare` 冻结输入并读取返回的 `changes`（按服务）：`changed_modules`、`skipped_modules`、`changed_endpoint_ids`、`new_endpoint_ids`、`deleted_endpoint_ids` 才是模块指纹判定的实际影响。未变模块进入 `skipped_modules`，沿用上次已封印结果，不重新阅读其源码/设计、不重新派 owner；只有 `changed_modules`、仍有未决的待复核项和受影响场景进入 `worker_scopes`/`allowed_worker_scopes`。
+3. 只针对上一步列出的变更源码与设计做具体逻辑分析：OpenAPI 契约变化核对受影响操作、包操作和参与服务，并反查依赖它们的 API 契约用例；已验收 biz-flow 分支变化核对关联场景和自定义任务。保持未变章节、已复核数据和人工内容。
+4. 基线不可解析、diff 失败、模块指纹缺失或不可校验、来源/协议/验收/归属变化时，不推断无影响也不跳过相关范围。无论是否复用，`check`、两次 `verify` 和发布门禁仍对最终范围完整执行；`up_to_date` 只表示当前契约下无需写文件，仍须核对覆盖状态。
+
 ## 固定输入与分析归属
 
-先用只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]` 核对[上游验收](integration-policy.md)。同时冻结测试仓提交、映射、验收文档、OpenAPI 和业务源码。显式传递冻结目标用 `--target service=fullSHA`；省略时在命令开始时将业务仓 `HEAD` 解析一次并冻结。显式目标只要求本地存在该完整提交对象，不要求属于任何分支历史。多服务可重复传 `--target`。常规入口统一使用 `--project` 读取 QA 仓已提交的 `qa/openapi/<service>/openapi.json`。`up_to_date` 表示当前领域 schema 下版本和输入一致，仍须查本次范围的[覆盖状态](coverage-manifest.md)，包括没有脚本的业务包。旧版本锁、旧布局或旧数据格式不能判为 `up_to_date`，须明确拒绝并提示重建。
+先用只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]` 核对[上游验收](integration-policy.md)。同时冻结测试仓提交、映射、验收文档、OpenAPI 和业务源码。显式传递冻结目标用 `--target service=fullSHA`；省略时在命令开始时将业务仓 `HEAD` 解析一次并冻结。显式目标只要求本地存在该完整提交对象，不要求属于任何分支历史。多服务可重复传 `--target`。常规入口统一使用 `--project` 读取 QA 仓已提交的 `qa/openapi/<service>/openapi.json`。`up_to_date` 表示当前领域 schema 下版本和输入一致，仍须查本次范围的[覆盖状态](coverage-manifest.md)，包括没有脚本的业务包。旧版本锁、旧布局或旧数据格式不能判为 `up_to_date`，须明确拒绝并提示重建。业务源码仓的目标提交在 `generate` 或候选开始时冻结为完整 SHA；执行期间业务仓再有新提交，不改变在途候选或目标，也不使候选失效，发布仍写冻结的 SHA，这些新提交由下一次 `version-check` 或 `generate` 作为新目标（新候选、新基线）处理。测试仓（QA 仓）的已提交 `HEAD`、映射和输入绑定仍按现有规则复核，不适用业务源码目标的冻结规则。
 
 Agent 按[分支分析](case-matrix.md)决定业务包和角色，自动归属以已验收业务模块为依据。存在归属歧义时，使用可移植的临时 JSON 交付本次分析结论，随 `--business-plan <临时JSON>` 提交。单服务的字段如下。示意 ID、文件与行号须替换为冻结来源实际值。`evidence` 须覆盖每个端点。`operations` 可用精确的 `METHOD /路径模板` 引用操作。`roles` 可选，每项包含 `endpoint_id`、`role`、`reason` 及 `evidence`，用于记录已核实的 `excluded`、`test_support` 或 `requires_mock`。多服务用 `{"services":{"<服务>":{...}}}` 填写各设置。计划属于过程工件，不需要用户维护或提交。
 

@@ -12,7 +12,7 @@ QA 工作区模式从测试仓当前提交读取 `qa/conf/config.yaml` 的 `repo
 
 单仓锁的 `source.git_commit` 是源码分析基线 S（完整 40 位 SHA），D 是 pin 的文档提交，不要求 S 等于 D。S 等于 D，或 S 是 D 的祖先且 S..D 只修改 `docs/biz-flow/` 下路径时才接受；S..D 含任何其它路径变化时拒绝为 stale。`version-check` 非工作区模式同样读取目标提交 T 的固定锁/文档快照：接受时 `biz_commit` 报 S、`target_commit` 报 T；T 改了非 `docs/biz-flow/` 文件或文档摘要不符时 stale/blocked。`accept` 只在工作树发布文档与锁，操作员须先提交得到 D，再 `init` 或 `generate --target <service>=D` 绑定 D。更新目标不提供 `--commit`/`--force`。
 
-先用只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]` 核对映射、`target_commit`、`biz_commit`、`test_commit` 及实际变更。未指定目标时在命令开始时将业务仓当前 `HEAD` 解析一次为完整 SHA 并冻结；显式目标只要求该完整提交对象存在于本地，不要求属于当前分支或任何指定分支的历史，不再有 `--require-head` 或最新/历史模式。提交对象不可解析或同仓目标冲突时列出受影响服务并停止相关范围。相同仓库和 SHA 只核对一次。`version-check` 不输出 `target_branch`。
+先用只读 `devflow python-api version-check --project <独立测试项目> [--target service=fullSHA]` 核对映射、`target_commit`、`biz_commit`、`test_commit` 及实际变更。未指定目标时在命令开始时将业务仓当前 `HEAD` 解析一次为完整 SHA 并冻结；显式目标只要求该完整提交对象存在于本地，不要求属于当前分支或任何指定分支的历史，不再有 `--require-head` 或最新/历史模式。提交对象不可解析或同仓目标冲突时列出受影响服务并停止相关范围。相同仓库和 SHA 只核对一次。`version-check` 不输出 `target_branch`。业务源码仓的目标提交在 `generate` 或候选开始时冻结为完整 SHA；执行期间业务仓再有新提交，不改变在途候选或目标，也不使候选失效，发布仍写冻结的 SHA，这些新提交由下一次 `version-check` 或 `generate` 作为新目标（新候选、新基线）处理。测试仓（QA 仓）的已提交 `HEAD`、映射和输入绑定仍按现有规则复核，不适用业务源码目标的冻结规则。
 
 Git 取材同时固定 QA 仓当前已提交快照和业务仓目标 SHA。版本锁在 `seal.bindings["service:<service>"].openapi` 记录 `path`（QA 仓内 `qa/openapi/<service>/openapi.json`）、`qa_commit`（可读取这份协议的 QA 提交）、`source_commit`（已核对的冻结业务源码提交）和 `sha256`（协议原始字节摘要）。原始字节相同可复用先前的 `qa_commit`。字节变化须由操作员在 QA 仓提交新版本后才能取材，`source_commit` 始终与本次核对的冻结业务提交一致。不再有独立于 QA 仓协议路径的旧项目协议入口，也不从业务仓旧布局读取协议。
 

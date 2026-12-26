@@ -1,6 +1,6 @@
 # Host handoff
 
-`prepare` freezes the declared scope, committed source snapshot and execution mode. It returns a task package with one `HostTask` per declared entry; this is a normal handoff, not completion or a capability failure. Read the package and installed schemas:
+`prepare` freezes the declared scope and execution mode for the committed source snapshot frozen at discover, and records that complete commit SHA in the task package. It returns a task package with one `HostTask` per declared entry; this is a normal handoff, not completion or a capability failure. Read the package and installed schemas:
 
 ```text
 devflow schema architecture-diagram-generator.task-package

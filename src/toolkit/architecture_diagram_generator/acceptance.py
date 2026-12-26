@@ -83,6 +83,8 @@ class ArtifactCommitter:
                     raise DevflowError("GATE_FAILED", f"old generated asset changed: {asset.path}", ExitCode.GATE_FAILED)
                 files.append(CommitFile(asset.path, asset.digest, "", "", asset.scene))
         package = self.repository.read_artifact(context, manifest.run_id, "task-package.json", TaskPackage)
+        if not manifest.source_commit or package.source_commit != manifest.source_commit:
+            raise DevflowError("GATE_FAILED", "task package does not bind the frozen source commit", ExitCode.GATE_FAILED)
         next_baseline = AcceptedBaseline(
             baseline.revision + 1,
             manifest.run_id,
@@ -100,6 +102,7 @@ class ArtifactCommitter:
     def validate_journal(self, context, manifest, bundle, verification, journal: CommitJournal) -> None:
         """恢复指令必须绑定冻结候选，而不是可编辑的 journal 声明。"""
         plan = journal.plan
+        package = self.repository.read_artifact(context, manifest.run_id, "task-package.json", TaskPackage)
         outputs = [(scene.filename, scene.markdown, scene.filename) for scene in bundle.scenes]
         outputs += [("matrix.md", bundle.matrix, "coverage"), ("overview.md", bundle.overview, "coverage")]
         expected = {(context.assets / name).relative_to(context.project).as_posix(): (redact(content), scene)
@@ -111,6 +114,7 @@ class ArtifactCommitter:
                  and plan.next_baseline.revision == plan.parent.revision + 1
                  and plan.next_baseline.verified_digest == verification.verified_digest
                  and plan.next_baseline.source_fingerprint == manifest.source_fingerprint
+                 and plan.next_baseline.source_commit == package.source_commit == manifest.source_commit
                  and plan.next_baseline.scope_fingerprint == digest(manifest.selected_ids)
                  and len({item.path for item in plan.files}) == len(plan.files))
         for item in plan.files:

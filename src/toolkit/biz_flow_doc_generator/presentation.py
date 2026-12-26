@@ -107,7 +107,7 @@ def validate_presentation(flow):
     section_aliases = [_diagram_aliases(section["diagram"]) for section in sections]
     mandatory = [(str(item.get("alias") or ""), str(item.get("kind") or ""))
                  for item in flow.get("lifelines") or []
-                 if str(item.get("kind") or "") in {"middleware", "storage", "database", "external", "executor"}]
+                 if str(item.get("kind") or "") in {"middleware", "database", "external"}]
     for alias, kind in mandatory:
         if not alias:
             continue

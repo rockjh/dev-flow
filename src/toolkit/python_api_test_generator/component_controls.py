@@ -112,6 +112,7 @@ def validate_config(config: Mapping[str, Any], env_name: str, environ: Mapping[s
         if not isinstance(source_name, str) or not _ID.fullmatch(source_name):
             raise _error("组件来源名称无效")
         source = _fields(raw, {"driver", "resources"}, {
+            "label", "boundary",
             "host", "port", "database", "user", "password", "urls", "api_key", "username",
             "bootstrap_servers", "security_protocol", "sasl_username", "sasl_password",
             "allowed_targets", "allowed_databases", "db", "key_template", "path", "timeout_seconds",
@@ -120,6 +121,9 @@ def validate_config(config: Mapping[str, Any], env_name: str, environ: Mapping[s
         driver = source.get("driver")
         if driver not in _DRIVERS:
             raise _error("不支持的组件驱动")
+        for option in ("label", "boundary"):
+            if option in source and (not isinstance(source[option], str) or not source[option].strip()):
+                raise _error("数据源图示边界标识必须是非空字符串")
         _check_secrets(source, driver)
         if source.get("ssl_check_hostname") is False:
             raise _error("组件连接不允许关闭 TLS 主机名校验", ExitCode.UNAUTHORIZED)
@@ -266,8 +270,10 @@ def _broker_target(value: str) -> bool:
 
 
 def _validate_resource(driver: str, resource: dict[str, Any]) -> None:
+    if "description" in resource and (not isinstance(resource["description"], str) or not resource["description"].strip()):
+        raise _error("组件资源描述必须是非空字符串")
     if driver in {"mysql", "sqlite"}:
-        _fields(resource, {"table", "key_column", "read_columns"}, {"write", "fixture", "owner_column", "allow_update"})
+        _fields(resource, {"table", "key_column", "read_columns"}, {"description", "write", "fixture", "owner_column", "allow_update"})
         if "allow_update" in resource and type(resource["allow_update"]) is not bool:
             raise _error("allow_update 必须是布尔值")
         _name(resource["table"])
@@ -300,7 +306,7 @@ def _validate_resource(driver: str, resource: dict[str, Any]) -> None:
             if owner in (write or {}).get("insert_columns", []) or owner in (write or {}).get("update_columns", []):
                 raise _error("SQL 所有权列由运行器独占，不得登记为脚本写入列")
     elif driver == "redis":
-        _fields(resource, {"data_type", "read_fields"}, {"write_fields", "key_template", "allow_update", "max_items"})
+        _fields(resource, {"data_type", "read_fields"}, {"description", "write_fields", "key_template", "allow_update", "max_items"})
         if resource["data_type"] not in {"string", "hash", "list", "set", "zset"}:
             raise _error("Redis 数据类型不支持")
         if "allow_update" in resource and type(resource["allow_update"]) is not bool:
@@ -329,7 +335,7 @@ def _validate_resource(driver: str, resource: dict[str, Any]) -> None:
         if type(limit) is not int or not 0 < limit <= ceiling:
             raise _error(f"Redis max_items 上限必须为 1..{ceiling} 的整数")
     elif driver == "elasticsearch":
-        _fields(resource, {"index", "id_field", "read_fields"}, {"write_fields", "allow_update"})
+        _fields(resource, {"index", "id_field", "read_fields"}, {"description", "write_fields", "allow_update"})
         if "allow_update" in resource and type(resource["allow_update"]) is not bool:
             raise _error("allow_update 必须是布尔值")
         for key in ("index", "id_field"):
@@ -343,7 +349,7 @@ def _validate_resource(driver: str, resource: dict[str, Any]) -> None:
         if any(f == _ES_OWNER or f == "_source" for f in resource["read_fields"] + resource.get("write_fields", [])):
             raise _error("Elasticsearch 资源不得使用运行归属内部字段")
     else:
-        _fields(resource, {"topic", "value_fields"}, {"partition", "key_field", "disposable", "max_messages"})
+        _fields(resource, {"topic", "value_fields"}, {"description", "partition", "key_field", "disposable", "max_messages"})
         if not isinstance(resource["topic"], str) or not resource["topic"].strip():
             raise _error("Kafka topic 无效")
         if "partition" in resource and (type(resource["partition"]) is not int or resource["partition"] < 0):

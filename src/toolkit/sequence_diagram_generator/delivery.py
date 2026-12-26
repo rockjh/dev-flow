@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+from .caption_layout import caption_wrap_problems
 from .models import DeliveryReport, RuleResult, ValidationReport
 
 SEQUENCE = "sequence-diagram"
@@ -68,8 +69,15 @@ def validate_delivery_request(original_delivery_type, delivery_type, publication
 
 def delivery_report(*, original_delivery_type, delivery_type, delivered_delivery_type="",
                     type_change_selection="", local_status=None, online_structure=STATUS_NOT_RUN,
-                    online_geometry=STATUS_NOT_RUN, blockers=()):
-    """形成可分别核对的报告；某一项通过绝不被投影成另一项通过。"""
+                    online_geometry=STATUS_NOT_RUN, blockers=(), semantic_baseline_digest="",
+                    semantic_preserved=STATUS_UNKNOWN, frame_scope=STATUS_UNKNOWN,
+                    resource_wrap=STATUS_UNKNOWN, online_text_geometry=STATUS_UNKNOWN,
+                    converter_defects=(), platform_normalizations=()):
+    """形成可分别核对的报告；某一项通过绝不被投影成另一项通过。
+
+    新交付必须显式提供语义、范围、资源与真实文字几何结果；缺省只看作历史未知，
+    不能继续把旧 ``online_geometry`` 成功当作完整交付。
+    """
     local = dict(local_status or {}) if isinstance(local_status, dict) else {}
     original = original_delivery_type or SEQUENCE
     selected = delivery_type or original
@@ -78,19 +86,41 @@ def delivery_report(*, original_delivery_type, delivery_type, delivered_delivery
     original_match = delivered == original
     selected_match = delivered == selected
     type_result = STATUS_PASSED if selected_match and (authorized or selected == original) else STATUS_FAILED
+    if local.get("semantic_baseline", semantic_preserved) != STATUS_PASSED:
+        semantic_preserved = STATUS_FAILED if STATUS_FAILED in {
+            local.get("semantic_baseline"), semantic_preserved} else STATUS_UNKNOWN
+    semantic_ok = semantic_preserved == STATUS_PASSED
     local_ok = (local.get("structure") == STATUS_PASSED and local.get("render") == STATUS_PASSED
-                and local.get("geometry") == STATUS_PASSED)
+                and local.get("geometry") == STATUS_PASSED and semantic_ok)
     geometry_ok = online_geometry == STATUS_PASSED
-    signals = online_structure == STATUS_PASSED and geometry_ok and not blockers
+    sequence_specific_ok = selected != SEQUENCE or (
+        frame_scope == STATUS_PASSED and resource_wrap == STATUS_PASSED
+        and online_text_geometry == STATUS_PASSED)
+    signals = (online_structure == STATUS_PASSED and geometry_ok and semantic_ok
+               and sequence_specific_ok and not blockers)
     online_ok = bool(signals and selected_match and type_result == STATUS_PASSED)
     reasons = list(dict.fromkeys(blockers))
     if delivered_delivery_type and not selected_match:
         reasons.append(f"交付类型不一致：请求 {selected}，实际 {delivered}")
     if selected != original and not authorized:
         reasons.append("替代交付类型没有明确授权")
+    if not local_ok and local.get("geometry") == STATUS_PASSED:
+        reasons.append("本地语义基线缺失或未通过；本地几何通过不能替代")
+    if not semantic_ok:
+        reasons.append(f"语义基线保持未通过或未记录（{semantic_preserved}）")
+    if selected == SEQUENCE:
+        for label, value in (("控制框业务范围", frame_scope), ("资源折行", resource_wrap),
+                             ("线上文字几何", online_text_geometry)):
+            if value != STATUS_PASSED:
+                reasons.append(f"{label}未通过或未记录（{value}）")
+    if converter_defects:
+        reasons.extend(f"外部转换器/导出缺陷：{item}" for item in converter_defects)
+    if converter_defects:
+        signals = False
+        online_ok = False
     # 独立交付也必须有该类型的本地实际渲染与几何证据，不能只凭平台回读通过。
-    independent = bool(online_ok and local_ok and selected != original and authorized)
-    complete = bool(online_ok and local_ok and selected == original and original_match)
+    independent = bool(online_ok and local_ok and selected != original and authorized and not converter_defects)
+    complete = bool(online_ok and local_ok and selected == original and original_match and not converter_defects)
     if online_ok and not local_ok:
         reasons.append("本地事实、渲染或几何证据尚未通过；线上回读不能替代本地验收")
     return DeliveryReport(
@@ -103,7 +133,10 @@ def delivery_report(*, original_delivery_type, delivery_type, delivered_delivery
         online_structure=online_structure, online_geometry=online_geometry,
         online_type=type_result, online_accepted=online_ok,
         original_goal_complete=complete, independent_delivery_accepted=independent,
-        blockers=tuple(dict.fromkeys(reasons)))
+        blockers=tuple(dict.fromkeys(reasons)), semantic_baseline_digest=semantic_baseline_digest,
+        semantic_preserved=semantic_preserved, frame_scope=frame_scope, resource_wrap=resource_wrap,
+        online_text_geometry=online_text_geometry, converter_defects=tuple(converter_defects),
+        platform_normalizations=tuple(platform_normalizations))
 
 
 def geometry_evidence_problems(report, *, target, scene_id, preview_path, preview_digest,
@@ -128,6 +161,25 @@ def geometry_evidence_problems(report, *, target, scene_id, preview_path, previe
         problems.append(f"几何测量状态为 {report.status}")
     if report.text_crossings or report.text_overlaps or report.clipped_text or report.small_text:
         problems.append("几何测量存在文字交叉、重叠、裁切或过小文字")
+    if report.control_text_geometry != STATUS_PASSED:
+        problems.append(f"控制框标题/条件文字几何未通过或未记录（{report.control_text_geometry}）")
+    if not (report.measurement_basis or "").strip():
+        problems.append("几何报告缺少实际文字盒测量依据")
+    if report.frame_scope != STATUS_PASSED:
+        problems.append(f"控制框业务范围未通过或未记录（{report.frame_scope}）")
+    if report.resource_wrap != STATUS_PASSED:
+        problems.append(f"资源折行未通过或未记录（{report.resource_wrap}）")
+    if report.semantic_preserved != STATUS_PASSED or not (report.semantic_baseline_digest or "").strip():
+        problems.append(f"语义基线保持未通过或未记录（{report.semantic_preserved}）")
+    if report.semantic_preserved == STATUS_PASSED and not (report.semantic_baseline_digest or "").strip():
+        problems.append("语义基线条目的综合状态与摘要不一致")
+    for label, values in (("控制框文字", report.control_text_problems),
+                          ("控制框范围", report.frame_scope_problems),
+                          ("资源折行", report.resource_wrap_problems),
+                          ("语义基线", report.semantic_problems)):
+        problems.extend(f"{label}：{item}" for item in values)
+    if report.converter_defects:
+        problems.extend(f"外部转换器/导出缺陷：{item}" for item in report.converter_defects)
     if not (report.tool_reference or "").strip():
         problems.append("几何报告缺少工具引用")
     return tuple(problems)
@@ -326,6 +378,7 @@ def sequence_expectation(mermaid):
             dotted, open_arrow = _arrow_kind(arrow)
             messages.append({"sender": participants[sender][0], "receiver": participants[receiver][0],
                               "caption": _clean(caption), "dotted": dotted, "open_arrow": open_arrow,
+                              "sender_alias": sender, "receiver_alias": receiver,
                               })
             # 绘制游标：跨参与者消息锚点位于消息本身；自调用锚点位于消息下方 50，
             # 激活条上缘紧随其后，因此自调用之后开启的激活从下一条消息起覆盖。
@@ -379,18 +432,99 @@ def _translation(element):
     return sum(float(x) for x, _ in matches), sum(float(y) for _, y in matches)
 
 
-def _svg_points(element, parents, origins=(0.0, 0.0)):
-    """返回此版本原生导出的直线段绝对坐标；未知曲线或旋转必须失败。"""
+_STRAIGHT_ARROW_PATH = re.compile(
+    r"M\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+L\s+([-+\d.eE]+)\s+([-+\d.eE]+)")
+_ROUNDED_ARROW_SEGMENT = re.compile(
+    r"\s+(?:L\s+([-+\d.eE]+)\s+([-+\d.eE]+)"
+    r"|A\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+[-+\d.eE]+\s+[01]\s+[01]\s+([-+\d.eE]+)\s+([-+\d.eE]+))")
+ARROW_ATTACHMENT_HINT = "尖端落在激活条中心会被填充遮挡；请在触发消息前 activate 接收方或使用 ->>+ 行内激活"
+
+
+def _arrow_path_points(d, *, allow_rounded_self=True):
+    """解析箭头路径为相对起点、终点及是否圆角自调用折线。
+
+    普通消息只接受 ``M x y L x y``。whiteboard-cli 0.2.13 的自调用则是
+    ``M`` 后交替出现 ``L``/``A`` 的圆角折线，起点为 M 点、终点为最后一个
+    L 的端点。其它曲线、闭合路径及多段折线仍拒绝；圆角形式只接受首尾 x
+    相同的自调用竖直路径，不能用来放行普通消息。
+    """
+    match = _STRAIGHT_ARROW_PATH.fullmatch(d)
+    if match:
+        x0, y0, x1, y1 = map(float, match.groups())
+        return (x0, y0), (x1, y1), False
+    if not allow_rounded_self:
+        raise ValueError("原生箭头路径不是受支持的直线段")
+    head = re.match(r"\s*M\s+([-+\d.eE]+)\s+([-+\d.eE]+)", d)
+    if not head:
+        raise ValueError("原生箭头路径不是受支持的直线段")
+    x0, y0 = float(head.group(1)), float(head.group(2))
+    cursor = head.end()
+    last_line = None
+    has_arc = False
+    while cursor < len(d):
+        segment = _ROUNDED_ARROW_SEGMENT.match(d, cursor)
+        if segment is None:
+            raise ValueError("原生箭头路径不是受支持的直线段")
+        cursor = segment.end()
+        if segment.group(1) is not None:
+            last_line = (float(segment.group(1)), float(segment.group(2)))
+        else:
+            rx, ry = float(segment.group(3)), float(segment.group(4))
+            if not (_number(rx) and _number(ry) and rx > 0 and abs(rx - ry) <= EPSILON):
+                raise ValueError("原生箭头路径不是受支持的直线段")
+            has_arc = True
+    if last_line is None or not has_arc or abs(x0 - last_line[0]) > EPSILON:
+        raise ValueError("原生箭头路径不是受支持的直线段")
+    return (x0, y0), last_line, True
+
+
+def _svg_arrow_points(element, parents, origins=(0.0, 0.0), *, allow_rounded_self=False):
+    """返回原生路径的绝对起点、终点以及是否为圆角自调用折线。"""
     for ancestor in parents:
         ox, oy = origins
         tx, ty = _translation(ancestor)
         origins = ox + tx, oy + ty
     ox, oy = origins
-    match = re.fullmatch(r"M\s+([-+\d.eE]+)\s+([-+\d.eE]+)\s+L\s+([-+\d.eE]+)\s+([-+\d.eE]+)", element.get("d", ""))
-    if not match:
-        raise ValueError("原生箭头路径不是受支持的直线段")
-    x0, y0, x1, y1 = map(float, match.groups())
-    return (ox + x0, oy + y0), (ox + x1, oy + y1)
+    start, end, rounded = _arrow_path_points(element.get("d", ""), allow_rounded_self=allow_rounded_self)
+    return (ox + start[0], oy + start[1]), (ox + end[0], oy + end[1]), rounded
+
+
+def _svg_points(element, parents, origins=(0.0, 0.0)):
+    """返回此版本原生导出的绝对坐标；未知曲线或旋转必须失败。"""
+    start, end, _ = _svg_arrow_points(element, parents, origins)
+    return start, end
+
+
+def _arrow_endpoint_issues(message, activations):
+    """逐端检查原始消息端点与覆盖激活条的合法边界。
+
+    返回 ``(端名, 端点 x, 问题类型, 覆盖激活条, 合法边界 x)`` 列表；问题类型为
+    ``uncovered``、``center`` 或 ``off_edge``。非自调用的发送端必须精确在远侧边、
+    接收端必须精确在近侧边；自调用没有左右向，两端均接激活条右边缘 ``x1``。
+    """
+    self_call = message["sender_id"] == message["receiver_id"]
+    issues = []
+    for side, x in (("发送端", message["start_x"]), ("接收端", message["end_x"])):
+        actor_id = message["sender_id"] if side == "发送端" else message["receiver_id"]
+        covering = tuple(
+            activation for activation in activations
+            if activation["actor_id"] == actor_id
+            and activation["y0"] - EPSILON <= message["y"] <= activation["y1"] + EPSILON)
+        if not covering:
+            issues.append((side, x, "uncovered", (), ()))
+            continue
+        if self_call:
+            edges = tuple(activation["x1"] for activation in covering)
+        else:
+            use_x0 = message["leftward"] if side == "发送端" else not message["leftward"]
+            edges = tuple(activation["x0"] if use_x0 else activation["x1"] for activation in covering)
+        if any(abs(x - edge) <= EPSILON for edge in edges):
+            continue
+        kind = "center" if any(
+            abs(x - (activation["x0"] + activation["x1"]) / 2) <= EPSILON
+            for activation in covering) else "off_edge"
+        issues.append((side, x, kind, covering, edges))
+    return issues
 
 
 def _line_arrow_problems(svg_text, raw_nodes=None):
@@ -427,9 +561,27 @@ def _line_arrow_problems(svg_text, raw_nodes=None):
             problems.append(f"箭头 {match[1]} 的尖端参考点不是 ({LINE_ARROW_REF_X:g}, 0)")
         if marker.get("orient") != "auto" or marker.get("markerUnits") != "userSpaceOnUse":
             problems.append(f"箭头 {match[1]} 的方向或单位发生变化")
-        start, end = _svg_points(path, parents)
+        # 此处只做通用几何/虚线测量；有 raw_nodes 时，下面按消息身份严格判定
+        # 是否允许圆角自调用，普通消息的圆角路径仍会被明确拒绝。
+        start, end, rounded = _svg_arrow_points(path, parents, allow_rounded_self=True)
+        identifier = path.get("id") or next(
+            (ancestor.get("id") for ancestor in reversed(parents)
+             if ancestor.tag == f"{SVG}g" and ancestor.get("id")), match[1])
+        if rounded:
+            # 自调用圆角折线不能按直线长度算 dash：只接受 0 0 <n> <tail>，
+            # 且箭杆尾部 gap 必须为 6；原始导出 0 0 n 7 仍在此被拒绝。
+            try:
+                values = list(map(float, path.get("stroke-dasharray", "").split()))
+            except ValueError:
+                values = []
+            continuous = (len(values) == 4 and values[:2] == [0, 0]
+                          and _number(values[2]) and values[2] > 0
+                          and abs(values[3] - LINE_ARROW_TAIL) <= EPSILON)
+            if not continuous:
+                problems.append(f"消息 {identifier} 的箭杆尾部与箭头不连续")
+            continue
         if abs(start[1] - end[1]) > EPSILON or abs(start[0] - end[0]) <= LINE_ARROW_TAIL + EPSILON:
-            problems.append(f"消息 {path.get('id', match[1])} 不是可测量的水平箭头")
+            problems.append(f"消息 {identifier} 不是可测量的水平箭头")
             continue
         # marker 从箭杆端点前方 6 个单位开始，尖端恰在箭杆终点。实线尾部的
         # dash gap 也必须只保留 6，否则 refX 修正后仍会在箭头尾部留下空隙。
@@ -442,7 +594,7 @@ def _line_arrow_problems(svg_text, raw_nodes=None):
                       and abs(values[2] - (abs(end[0] - start[0]) - LINE_ARROW_TAIL)) <= EPSILON
                       and abs(values[3] - LINE_ARROW_TAIL) <= EPSILON)
         if dash != "2 4" and not continuous:
-            problems.append(f"消息 {path.get('id', match[1])} 的箭杆尾部与箭头不连续")
+            problems.append(f"消息 {identifier} 的箭杆尾部与箭头不连续")
     if raw_nodes is not None:
         try:
             actors, activations, _, messages = NativeSequenceAdapter(raw_nodes).extract()
@@ -462,10 +614,12 @@ def _line_arrow_problems(svg_text, raw_nodes=None):
                     continue
                 message = expected_messages[identifier]
                 measured_messages.add(identifier)
-                start, end = _svg_points(path, parents)
+                self_call = message["sender_id"] == message["receiver_id"]
+                start, end, _ = _svg_arrow_points(path, parents, allow_rounded_self=self_call)
                 # SVG 祖先链已包含生命线与消息原点，不能重复叠加 node.x/y。
                 actual = (start[0], start[1], end[0], end[1])
-                wanted = (message["start_x"], message["y"], message["end_x"], message["y"])
+                wanted = ((message["start_x"], message["start_y"], message["end_x"], message["end_y"])
+                          if self_call else (message["start_x"], message["y"], message["end_x"], message["y"]))
                 if any(abs(x - y) > EPSILON for x, y in zip(actual, wanted)):
                     problems.append(f"消息 {identifier} 的 SVG 路径与原生消息端点不一致")
                 if (end[0] < start[0]) != message["leftward"]:
@@ -479,30 +633,12 @@ def _line_arrow_problems(svg_text, raw_nodes=None):
                 if message["end_arrow"] != "line_arrow":
                     problems.append(f"消息 {message['id']} 没有使用原生 line_arrow")
                     continue
-                for side, x in (("发送端", message["start_x"]), ("接收端", message["end_x"])):
-                    actor_id = message["sender_id"] if side == "发送端" else message["receiver_id"]
-                    covering = [activation for activation in activations
-                                if activation["actor_id"] == actor_id
-                                and activation["y0"] - EPSILON <= message["y"] <= activation["y1"] + EPSILON]
-                    if not covering:
+                for side, _, kind, _, _ in _arrow_endpoint_issues(message, activations):
+                    if kind == "uncovered":
                         problems.append(f"消息 {message['id']} 的{side}没有覆盖该位置的激活块")
-                        continue
-                    if side == "接收端" and message["end_arrow"] != "line_arrow":
-                        continue
-                    # 实测 0.2.13：发送端在激活条远侧（左向 x0、右向 x1），接收端在近侧（左向 x1、右向 x0）。
-                    use_x0 = (not message["leftward"]) if side == "接收端" else message["leftward"]
-                    connected = False
-                    for activation in covering:
-                        if abs(x - (activation["x0"] if use_x0 else activation["x1"])) <= EPSILON:
-                            connected = True
-                        # 该消息开启接收方激活条时，转换器把尖端画在激活条中心。
-                        if (side == "接收端"
-                                and abs(activation["y0"] + ACTIVATION_EDGE_PADDING - message["y"]) <= EPSILON
-                                and any(actor["id"] == actor_id
-                                        and abs(x - actor["x"] - actor["width"] / 2) <= EPSILON
-                                        for actor in actors)):
-                            connected = True
-                    if not connected:
+                    elif kind == "center":
+                        problems.append(f"消息 {message['id']} 的{side}{ARROW_ATTACHMENT_HINT}")
+                    else:
                         problems.append(f"消息 {message['id']} 的{side}未连接所属激活块")
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             problems.append(str(exc))
@@ -703,7 +839,8 @@ class NativeSequenceAdapter:
                               "x0": min(sx, ex), "x1": max(sx, ex),
                               "end_x": ex, "start_x": sx,
                              "captions": tuple(_clean(item.get("text", "")) for item in captions),
-                             "y": (sy + ey) / 2, "x": min(sx, ex), "dotted": style == "dot",
+                             "y": (sy + ey) / 2, "start_y": sy, "end_y": ey,
+                             "x": min(sx, ex), "dotted": style == "dot",
                              "leftward": ex < sx,
                              "open_arrow": end.get("arrow_style") == "line_arrow",
                              "start_arrow": start.get("arrow_style"), "end_arrow": end.get("arrow_style")})
@@ -712,7 +849,61 @@ class NativeSequenceAdapter:
         return actors, activations, frames, messages
 
 
-def native_sequence_report(mermaid, raw_nodes, *, require_edge_padding=True, unified_style=False):
+def _normalized_visible(value):
+    return re.sub(r"\s+", "", str(value).replace("<br/>", "").replace("<br>", ""))
+
+
+def _native_boundary_resource_rules(expected, actors, messages, boundary_roles, message_resources,
+                                    require_boundary_contract=False):
+    """按结构化边界/资源声明核对原生生命线和消息文案；不靠关键词猜资源。"""
+    from ..core.lifeline import BOUNDARY_ROLES, RESOURCE_BOUNDARY_ROLES
+    roles = boundary_roles or {}
+    expected_by_label = {label: (alias, is_actor) for alias, (label, is_actor) in expected["participants"]}
+    boundary_problems, resource_problems = [], []
+    if require_boundary_contract and boundary_roles is None:
+        boundary_problems.append("缺少结构化边界声明；最终原生验收须提供 boundary_roles")
+    if (require_boundary_contract and message_resources is None
+            and any(role in RESOURCE_BOUNDARY_ROLES for role in roles.values())):
+        resource_problems.append("缺少结构化消息资源记录；资源型边界须提供 message_resources")
+    for actor in actors:
+        alias, is_actor = expected_by_label.get(actor["label"], ("", actor["actor"]))
+        role = roles.get(alias, roles.get(actor["label"], ""))
+        if boundary_roles is not None:
+            if role not in BOUNDARY_ROLES:
+                boundary_problems.append(f"{actor['label']}: 未声明的生命线边界类别 {role or '<empty>'}")
+            elif (role in {"actor", "caller"}) != bool(actor["actor"]):
+                boundary_problems.append(f"{actor['label']}: 原生参与者类型与边界类别 {role} 不一致")
+    if boundary_roles is not None and any(not str(role or "").strip() for role in roles.values()):
+        boundary_problems.append("存在未声明边界类别的生命线")
+    if message_resources is not None:
+        if len(message_resources) != len(messages):
+            resource_problems.append(f"资源记录数 {len(message_resources)} 与原生消息数 {len(messages)} 不一致")
+        else:
+            for index, (actual, wanted, record) in enumerate(zip(messages, expected["messages"], message_resources), 1):
+                sender_alias = wanted.get("sender_alias", "")
+                receiver_alias = wanted.get("receiver_alias", "")
+                role = roles.get(receiver_alias, "")
+                if role not in RESOURCE_BOUNDARY_ROLES:
+                    continue
+                if not isinstance(record, dict) or any(not str(record.get(field, "")).strip() for field in ("resource_id", "description", "action")):
+                    resource_problems.append(f"消息 {index} {actual['id']} 缺少资源标识、描述或动作")
+                    continue
+                caption = _normalized_visible(actual["captions"][0] if len(actual["captions"]) == 1 else "\n".join(actual["captions"]))
+                for field in ("resource_id", "description", "action"):
+                    if _normalized_visible(record[field]) not in caption:
+                        resource_problems.append(f"消息 {index} {actual['id']} 的原生文案缺少资源 {field}")
+                if not _normalized_visible(wanted["caption"]).count(_normalized_visible(record["resource_id"])):
+                    resource_problems.append(f"消息 {index} {actual['id']} 的 Mermaid 源未携带资源标识")
+                elif not _normalized_visible(wanted["caption"]).count(_normalized_visible(record["description"])):
+                    resource_problems.append(f"消息 {index} {actual['id']} 的 Mermaid 源未携带资源描述")
+                elif not _normalized_visible(wanted["caption"]).count(_normalized_visible(record["action"])):
+                    resource_problems.append(f"消息 {index} {actual['id']} 的 Mermaid 源未携带资源动作")
+    return boundary_problems, resource_problems
+
+
+def native_sequence_report(mermaid, raw_nodes, *, require_edge_padding=True, unified_style=False,
+                           boundary_roles=None, message_resources=None, require_boundary_contract=False,
+                           semantic_baseline=None):
     """对比同一张已验收时序图的期望结构与此版本转换器的实际输出。"""
     try:
         expected = sequence_expectation(mermaid)
@@ -720,6 +911,13 @@ def native_sequence_report(mermaid, raw_nodes, *, require_edge_padding=True, uni
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
         return ValidationReport((RuleResult("native.adapter_structure", False, str(exc)),))
     rules = [RuleResult("native.adapter_version", True, ADAPTER_NAME)]
+    if boundary_roles is not None or message_resources is not None or require_boundary_contract:
+        boundary_problems, resource_problems = _native_boundary_resource_rules(
+            expected, actors, messages, boundary_roles, message_resources, require_boundary_contract)
+        rules.append(RuleResult("native.lifeline_boundary", not boundary_problems,
+                                "；".join(boundary_problems) or "原生生命线均为允许且有结构化声明的边界类别"))
+        rules.append(RuleResult("native.message_resource", not resource_problems,
+                                "；".join(resource_problems) or "资源型边界的原生消息均带具体资源、描述与动作"))
     actual_kinds = Counter("actor" if actor["actor"] else "participant" for actor in actors)
     expected_kinds = Counter("actor" if is_actor else "participant" for _, (_, is_actor) in expected["participants"])
     expected_labels = Counter(label for _, (label, _) in expected["participants"])
@@ -764,6 +962,96 @@ def native_sequence_report(mermaid, raw_nodes, *, require_edge_padding=True, uni
         frame_problems = native_frame_geometry_problems(raw_nodes)
         rules.append(RuleResult("native.frame_nesting", not frame_problems,
                                 "；".join(frame_problems) or "嵌套控制框逐层外扩，父子边框不共用边线"))
+        caption_problems = caption_wrap_problems(raw_nodes)
+        rules.append(RuleResult("native.caption_wrap", not caption_problems,
+                                "；".join(caption_problems) or "连线文案无碎片化折行：无孤字行或窄列塌缩"))
+        # 结构化资源折行的合法性不由 message_sequence 去空白拼接或 caption_wrap 行宽代替。
+        from .resource_layout import http_contract_problems, resource_wrap_problems
+
+        http_problems = http_contract_problems(
+            mermaid, messages, message_resources, raw_nodes=raw_nodes)
+        resource_problems = []
+        if message_resources is None:
+            resource_problems.append("缺少结构化消息资源记录；最终原生验收须提供 message_resources")
+        else:
+            resource_problems.extend(resource_wrap_problems(
+                messages, message_resources, raw_nodes=raw_nodes))
+        resource_problems.extend(item for item in http_problems if item not in resource_problems)
+        rules.append(RuleResult(
+            "native.resource_wrap", not resource_problems,
+            "；".join(resource_problems) or
+            "资源标识/描述/动作及完整 HTTP 方法与路径在真实视觉行中合法保留"))
+        try:
+            from .frame_scope import native_frame_scope_problems
+
+            scope_problems = native_frame_scope_problems(mermaid, raw_nodes, unified_style=True)
+            rules.append(RuleResult(
+                "native.frame_scope", not scope_problems,
+                "；".join(scope_problems) or "控制框只覆盖参与方与子树并集，嵌套父子边距合规"))
+        except Exception as exc:  # 复核器自身异常也必须显式阻断，不能绕过专项门禁。
+            rules.append(RuleResult("native.frame_scope", False, f"控制框业务范围复核失败：{exc}"))
+        try:
+            from .semantic_baseline import semantic_baseline_problems
+
+            if semantic_baseline is None:
+                semantic_problems = [
+                    "缺少冻结语义基线；当前 Mermaid 的结构一致不能证明业务语义保留"]
+            else:
+                # 原生层的结构必须等于当前候选，而候选的语义还须等于冻结模型。
+                # 基线是 build_semantic_baseline 的版本化载荷，不接受一个自报 passed 的布尔值。
+                from .semantic_baseline import semantic_problems_for_mermaid
+
+                if not isinstance(semantic_baseline, dict) or semantic_baseline.get("version") != (
+                        "sequence-diagram-semantic-baseline.v1"):
+                    semantic_problems = ["语义基线版本或载荷无效"]
+                elif "events" in semantic_baseline and "participants" in semantic_baseline:
+                    # 传入的是冻结模型或已验收 Mermaid 的单个 scene，不能从当前 mermaid 反推。
+                    semantic_problems = semantic_problems_for_mermaid(mermaid, semantic_baseline)
+                elif isinstance(semantic_baseline.get("scenes"), list) and semantic_baseline["scenes"]:
+                    # 整份基线可用于单 scene 适配器；必须恰好有一个兼容的 scene，拒绝挑选放宽项。
+                    outcomes = [semantic_problems_for_mermaid(mermaid, scene)
+                                for scene in semantic_baseline["scenes"] if isinstance(scene, dict)]
+                    passing = [item for item in outcomes if not item]
+                    semantic_problems = [] if len(passing) == 1 else (
+                        ["多场景语义基线须由调用方按 scene 传入，不能猜测范围"] if len(passing) > 1
+                        else (["多场景语义基线的所有 scene 均不匹配"] if outcomes else ["语义基线没有 scene"]))
+                else:
+                    semantic_problems = ["语义基线缺少 scene 语义载荷"]
+        except Exception as exc:
+            semantic_problems = [f"语义基线比较失败：{exc}"]
+        rules.append(RuleResult(
+            "native.semantic_baseline", not semantic_problems,
+            "；".join(semantic_problems) or "原生转换保持冻结业务语义基线"))
+        # 最终统一视觉交付的原始几何门禁：逐端按覆盖消息的激活条边界检查，
+        # 中心端点会被激活条填充遮挡，不能再当作已连接（旧白名单已删除）。
+        # 只放在 unified_style 块内，结构检查与旧转换稿仍只受原有规则约束。
+        attachment_problems = []
+        for message in messages:
+            route = f"{message['sender']}→{message['receiver']}"
+            self_call = message["sender_id"] == message["receiver_id"]
+            for side, x, kind, covering, edges in _arrow_endpoint_issues(message, activations):
+                prefix = f"消息 {message['id']}（{route}）的{side} x={x:g}"
+                if kind == "uncovered":
+                    attachment_problems.append(
+                        f"{prefix} 没有覆盖消息 y={message['y']:g} 的所属激活条；请先激活对应参与方并使激活条覆盖消息位置")
+                elif kind == "center":
+                    centers = "、".join(
+                        f"{activation['id']} 中心 x={(activation['x0'] + activation['x1']) / 2:g}"
+                        for activation in covering
+                        if abs(x - (activation["x0"] + activation["x1"]) / 2) <= EPSILON)
+                    fix = "自调用两端须接在激活条右边缘 x1；" if self_call else ""
+                    attachment_problems.append(f"{prefix} 落在激活条中心 {centers}；{fix}{ARROW_ATTACHMENT_HINT}")
+                else:
+                    required = (f"自调用两端均须接激活条右边缘 x1" if self_call else
+                                "发送端远侧边" if side == "发送端" else "接收端近侧边")
+                    expected_edges = "、".join(
+                        f"{activation['id']} {'x0' if abs(edge - activation['x0']) <= EPSILON else 'x1'}={edge:g}"
+                        for activation, edge in zip(covering, edges))
+                    attachment_problems.append(
+                        f"{prefix} 不在所属激活条合法边界（{required}：{expected_edges}）；请将{side}精确接在激活条边界")
+        rules.append(RuleResult(
+            "native.arrow_attachment", not attachment_problems,
+            "；".join(attachment_problems) or "箭头两端接在激活条边界（接收端近侧边，发送端远侧边），无中心端点遮挡"))
 
     # 激活覆盖的真实几何模型：激活条 y0<=消息 y<=y1。与游标期望逐条比对，
     # 同时用同一实际覆盖校验端点必须落在所属参与者的激活条上。

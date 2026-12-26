@@ -5,6 +5,7 @@ import unicodedata
 from pathlib import Path
 
 from ..core.schema import BIZ_FLOW_ENTRY_ANALYSIS_SCHEMA, BIZ_FLOW_EVIDENCE_REQUEST_SCHEMA, validate_schema
+from ..core.lifeline import lifeline_boundary_problems, message_resource_problems
 from ..core.sequence import TRANSPARENT_BACKGROUND_RECT, validate_sequence
 from .evidence import digest, FACT_ARRAYS
 from .presentation import validate_presentation
@@ -231,6 +232,14 @@ def _business_lifeline_errors(flow, errors):
         if match]
     if set(declared) != {str(item.get("alias")) for item in lifelines}:
         errors.append("BUSINESS_LIFELINE_DECLARATION_COVERAGE")
+    # 领域允许类别比共享契约更窄；executor/storage/component 不能作为生命线。
+    for item in lifelines:
+        if str(item.get("kind") or "") not in {"caller", "service", "database", "middleware", "external"}:
+            errors.append(f"BUSINESS_LIFELINE_BOUNDARY_INVALID: {item.get('alias')}:{item.get('kind')}")
+    mapped = [{"alias": item.get("alias"), "role": item.get("kind"),
+               "identity": item.get("name"), "evidence_ids": item.get("evidence_refs")}
+              for item in lifelines]
+    errors.extend(f"BUSINESS_{problem}" for problem in lifeline_boundary_problems(mapped))
     for item in lifelines:
         name = str(item.get("name") or "").strip()
         label = item.get("label")
@@ -329,6 +338,17 @@ def _business_lifeline_completeness(flow, facts, errors):
         if _KAFKA_LIFELINE.search(f"{item.get('name') or ''} {item.get('label') or ''}"):
             if not all(_KAFKA_TOPIC.search(message) for message in messages):
                 errors.append(f"BUSINESS_KAFKA_TOPIC_MISSING: {item.get('name')}")
+    # 每条资源型边界交互必须有资源标识、可读描述、动作和有效证据；字段映射到共享结构门禁。
+    aliases = {str(item.get("alias") or ""): item for item in lifelines}
+    for interaction in flow.get("interactions") or []:
+        line = aliases.get(str(interaction.get("boundary") or ""), {})
+        kind = str(line.get("kind") or "")
+        if kind not in {"database", "middleware", "storage", "external"}:
+            continue
+        record = {"resource_id": interaction.get("resource_name"), "description": interaction.get("resource_label"),
+                  "action": interaction.get("operation"), "evidence_ids": interaction.get("evidence_refs")}
+        for problem in message_resource_problems(kind, record):
+            errors.append(f"BUSINESS_{problem}: {interaction.get('interaction_id')}")
     for participant in facts.get("participants") or []:
         role = str(participant.get("role") or "")
         kinds = _REQUIRED_FACT_LIFELINE_ROLES.get(role)
